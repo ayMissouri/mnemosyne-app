@@ -1,5 +1,6 @@
 import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
+import { registerIpcHandlers } from './ipc'
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -7,7 +8,10 @@ function createWindow(): void {
     height: 800,
     minWidth: 800,
     minHeight: 560,
-    title: 'Mnemosyne'
+    title: 'Mnemosyne',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js')
+    }
   })
 
   const devServerUrl = process.env['ELECTRON_RENDERER_URL']
@@ -19,6 +23,7 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  registerIpcHandlers()
   createWindow()
 
   app.on('activate', () => {
