@@ -11,6 +11,6 @@ npm install
 npm run dev
 ```
 
-`npm install` also downloads Electron itself for your platform, so the first install takes a minute.
+`npm install` also downloads Electron itself for your platform, so the first install may take a minute.
 
 `npm run build` bundles the app into `out/`, and `npm start` runs that build.
