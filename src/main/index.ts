@@ -1,6 +1,8 @@
 import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import { registerIpcHandlers } from './ipc'
+import { useTestDataDirectory } from './paths'
+import { applySecurityPolicy } from './security'
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -10,7 +12,10 @@ function createWindow(): void {
     minHeight: 560,
     title: 'Mnemosyne',
     webPreferences: {
-      preload: join(__dirname, '../preload/index.js')
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
     }
   })
 
@@ -22,7 +27,10 @@ function createWindow(): void {
   }
 }
 
+useTestDataDirectory()
+
 app.whenReady().then(() => {
+  applySecurityPolicy()
   registerIpcHandlers()
   createWindow()
 

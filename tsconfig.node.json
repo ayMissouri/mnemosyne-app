@@ -12,7 +12,8 @@
     "composite": true
   },
   "include": [
-    "electron.vite.config.ts",
+    "*.config.ts",
+    "e2e/**/*.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
     "src/shared/**/*.ts"

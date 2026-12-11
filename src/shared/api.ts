@@ -1,7 +1,11 @@
+import type { Settings, SettingsUpdate } from './settings'
+
 export const channels = {
-  ping: 'app:ping'
+  getSettings: 'settings:get',
+  updateSettings: 'settings:update'
 } as const
 
 export interface MnemosyneApi {
-  ping(message: string): Promise<string>
+  getSettings(): Promise<Settings>
+  updateSettings(update: SettingsUpdate): Promise<Settings>
 }

@@ -10,7 +10,7 @@ export default defineConfig(
   js.configs.recommended,
   tseslint.configs.recommended,
   {
-    files: ['src/main/**/*.ts', '*.config.{ts,mjs}'],
+    files: ['src/main/**/*.ts', 'e2e/**/*.ts', '*.config.{ts,mjs}'],
     languageOptions: { globals: globals.node }
   },
   {
