@@ -6,8 +6,10 @@ import type {
   Mission,
   Notes,
   RebuildItem,
+  ReferenceDocument,
   TrackFiles
 } from '../shared/track-files'
+import { htmlTitle } from './html'
 import { findSection, listItems, parseDocument } from './markdown'
 
 async function readText(path: string): Promise<string | undefined> {
@@ -74,28 +76,6 @@ export function parseLearningRecord(file: string, markdown: string): LearningRec
   }
 }
 
-export function lessonTitle(html: string, file: string): string {
-  const raw =
-    /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ??
-    /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1]
-  const text = raw
-    ?.replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim()
-  return (
-    text ||
-    file
-      .replace(/^\d{4}-/, '')
-      .replace(/\.html$/, '')
-      .replace(/-/g, ' ')
-  )
-}
-
 async function readLessons(trackPath: string): Promise<Lesson[]> {
   const folder = join(trackPath, 'lessons')
   let files: string[]
@@ -109,10 +89,31 @@ async function readLessons(trackPath: string): Promise<Lesson[]> {
     files.map(async (file) => ({
       number: Number(file.slice(0, 4)),
       file,
-      title: lessonTitle((await readText(join(folder, file))) ?? '', file)
+      title: htmlTitle((await readText(join(folder, file))) ?? '', file)
     }))
   )
   return lessons.sort((a, b) => a.number - b.number)
+}
+
+async function readReferences(trackPath: string): Promise<ReferenceDocument[]> {
+  const folder = join(trackPath, 'reference')
+  let files: string[]
+  try {
+    files = (await readdir(folder)).filter((file) => file.endsWith('.html'))
+  } catch {
+    return []
+  }
+
+  const documents = await Promise.all(
+    files.map(async (file) => ({
+      file,
+      title: htmlTitle((await readText(join(folder, file))) ?? '', file)
+    }))
+  )
+  const isGlossary = (document: ReferenceDocument) => /glossary/i.test(document.file)
+  return documents.sort(
+    (a, b) => Number(isGlossary(b)) - Number(isGlossary(a)) || a.title.localeCompare(b.title)
+  )
 }
 
 async function readLearningRecords(trackPath: string): Promise<LearningRecord[]> {
@@ -133,17 +134,19 @@ async function readLearningRecords(trackPath: string): Promise<LearningRecord[]>
 }
 
 export async function readTrackFiles(trackPath: string): Promise<TrackFiles> {
-  const [mission, notes, records, lessons] = await Promise.all([
+  const [mission, notes, records, lessons, references] = await Promise.all([
     readText(join(trackPath, 'MISSION.md')),
     readText(join(trackPath, 'NOTES.md')),
     readLearningRecords(trackPath),
-    readLessons(trackPath)
+    readLessons(trackPath),
+    readReferences(trackPath)
   ])
 
   return {
     mission: mission === undefined ? undefined : parseMission(mission),
     notes: notes === undefined ? undefined : parseNotes(notes),
     records,
-    lessons
+    lessons,
+    references
   }
 }

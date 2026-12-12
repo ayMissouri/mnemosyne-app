@@ -33,11 +33,24 @@ export interface Lesson {
   title: string
 }
 
+export interface ReferenceDocument {
+  file: string
+  title: string
+}
+
+export interface SearchResult {
+  kind: 'lesson' | 'reference' | 'record' | 'notes' | 'mission'
+  file: string
+  title: string
+  snippet: string
+}
+
 export interface TrackFiles {
   mission: Mission | undefined
   notes: Notes | undefined
   records: LearningRecord[]
   lessons: Lesson[]
+  references: ReferenceDocument[]
 }
 
 export interface TrackView extends TrackFiles {

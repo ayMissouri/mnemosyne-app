@@ -171,3 +171,52 @@ test('shows a lesson with its shared assets, isolated from the app', async () =>
   await expect(lesson.getByText('Quiz ready, isolated')).toBeVisible()
   await app.close()
 })
+
+test('browses reference documents and searches the whole track', async () => {
+  const track = join(userData, 'payments-service', '.mnemosyne', 'go-testing')
+  await mkdir(join(track, 'reference'), { recursive: true })
+  await mkdir(join(track, 'learning-records'))
+  await writeFile(join(track, 'MISSION.md'), '# Mission: Go testing\n')
+  await writeFile(
+    join(track, 'reference', 'glossary.html'),
+    '<title>Glossary</title><h1>Glossary</h1><dl><dt>Subtest</dt><dd>A named test inside a test.</dd></dl>'
+  )
+  await writeFile(
+    join(track, 'learning-records', '0001-a.md'),
+    '# Writes table-driven tests\n\nA.\n'
+  )
+  await writeFile(
+    join(track, 'learning-records', '0002-b.md'),
+    '# Names each subtest clearly\n\nUses t.Run with readable names.\n'
+  )
+
+  const app = await launch()
+  await app.evaluate(
+    ({ dialog }, folder) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+    },
+    join(userData, 'payments-service')
+  )
+  const window = await app.firstWindow()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await window.getByRole('button', { name: 'go-testing' }).click()
+
+  await window.getByRole('tab', { name: 'Reference' }).click()
+  await expect(
+    window.frameLocator('iframe[title="Glossary"]').getByText('A named test inside a test.')
+  ).toBeVisible()
+
+  await window.getByRole('searchbox', { name: 'Search this track' }).fill('readable names')
+  const results = window.getByRole('list', { name: 'Search results' })
+  await expect(results.getByRole('button')).toHaveCount(1)
+  await results.getByRole('button', { name: /Names each subtest clearly/ }).click()
+
+  await expect(window.getByRole('tab', { name: 'Learning records' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+  await expect(window.getByRole('tabpanel').getByRole('heading', { level: 2 })).toHaveText(
+    'Names each subtest clearly'
+  )
+  await app.close()
+})

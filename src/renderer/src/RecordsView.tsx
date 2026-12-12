@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { LearningRecord } from '../../shared/track-files'
 
 function label(number: number): string {
@@ -61,9 +60,14 @@ function RecordDetail({
   )
 }
 
-export function RecordsView({ records }: { records: LearningRecord[] }) {
-  const [openNumber, setOpenNumber] = useState(records.at(-1)?.number)
-  const open = records.find((record) => record.number === openNumber)
+interface RecordsViewProps {
+  records: LearningRecord[]
+  openNumber: number | undefined
+  onOpen: (number: number) => void
+}
+
+export function RecordsView({ records, openNumber, onOpen }: RecordsViewProps) {
+  const open = records.find((record) => record.number === openNumber) ?? records.at(-1)
 
   if (records.length === 0) {
     return <p className="muted">No learning records yet. They appear as you prove what you know.</p>
@@ -76,8 +80,8 @@ export function RecordsView({ records }: { records: LearningRecord[] }) {
           <li key={record.number}>
             <button
               className="track"
-              aria-current={record.number === openNumber ? 'true' : undefined}
-              onClick={() => setOpenNumber(record.number)}
+              aria-current={record.number === open?.number ? 'true' : undefined}
+              onClick={() => onOpen(record.number)}
             >
               <span className="muted">{label(record.number)}</span> {record.title}
               {record.supersededBy !== undefined && <span className="badge">Superseded</span>}
@@ -85,7 +89,7 @@ export function RecordsView({ records }: { records: LearningRecord[] }) {
           </li>
         ))}
       </ul>
-      {open && <RecordDetail record={open} records={records} onOpen={setOpenNumber} />}
+      {open && <RecordDetail record={open} records={records} onOpen={onOpen} />}
     </div>
   )
 }

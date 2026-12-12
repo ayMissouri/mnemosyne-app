@@ -1,6 +1,6 @@
 import type { LibraryRepo } from './library'
 import type { Settings, SettingsUpdate } from './settings'
-import type { TrackView } from './track-files'
+import type { SearchResult, TrackView } from './track-files'
 
 export const channels = {
   getSettings: 'settings:get',
@@ -8,7 +8,8 @@ export const channels = {
   getLibrary: 'library:get',
   libraryChanged: 'library:changed',
   openRepo: 'repos:open',
-  getTrack: 'track:get'
+  getTrack: 'track:get',
+  searchTrack: 'track:search'
 } as const
 
 export interface MnemosyneApi {
@@ -18,4 +19,5 @@ export interface MnemosyneApi {
   onLibraryChanged(listener: (library: LibraryRepo[]) => void): () => void
   openRepo(): Promise<void>
   getTrack(path: string): Promise<TrackView>
+  searchTrack(path: string, query: string): Promise<SearchResult[]>
 }

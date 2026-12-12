@@ -2,13 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import {
-  lessonTitle,
-  parseLearningRecord,
-  parseMission,
-  parseNotes,
-  readTrackFiles
-} from './track-files'
+import { parseLearningRecord, parseMission, parseNotes, readTrackFiles } from './track-files'
 
 const mission = `# Mission: Go testing
 
@@ -110,20 +104,6 @@ describe('parseLearningRecord', () => {
   })
 })
 
-describe('lessonTitle', () => {
-  it('reads the page title, then the first heading, then the file name', () => {
-    expect(lessonTitle('<title>Table tests &amp; subtests</title>', '0001-a.html')).toBe(
-      'Table tests & subtests'
-    )
-    expect(lessonTitle('<h1>Why <em>tests</em> start red</h1>', '0002-b.html')).toBe(
-      'Why tests start red'
-    )
-    expect(lessonTitle('<p>No heading</p>', '0003-reading-stack-traces.html')).toBe(
-      'reading stack traces'
-    )
-  })
-})
-
 describe('readTrackFiles', () => {
   it('reads a whole track from disk, records in number order', async () => {
     const track = await mkdtemp(join(tmpdir(), 'mnemosyne-track-'))
@@ -134,6 +114,9 @@ describe('readTrackFiles', () => {
     await mkdir(join(track, 'lessons'))
     await writeFile(join(track, 'lessons', '0001-intro.html'), '<title>Intro</title>')
     await writeFile(join(track, 'lessons', 'draft.html'), '<title>Draft</title>')
+    await mkdir(join(track, 'reference'))
+    await writeFile(join(track, 'reference', 'commands.html'), '<title>Commands</title>')
+    await writeFile(join(track, 'reference', 'glossary.html'), '<title>Glossary</title>')
 
     const files = await readTrackFiles(track)
     await rm(track, { recursive: true, force: true })
@@ -142,5 +125,6 @@ describe('readTrackFiles', () => {
     expect(files.notes).toBeUndefined()
     expect(files.records.map((record) => record.title)).toEqual(['First', 'Second'])
     expect(files.lessons).toEqual([{ number: 1, file: '0001-intro.html', title: 'Intro' }])
+    expect(files.references.map((document) => document.title)).toEqual(['Glossary', 'Commands'])
   })
 })

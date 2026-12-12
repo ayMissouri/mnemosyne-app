@@ -4,9 +4,16 @@ import { channels } from '../shared/api'
 import { isKnownTrack, loadLibrary } from './library'
 import { reposFile, settingsFile } from './paths'
 import { rememberRepo } from './repos'
+import { searchTrack } from './search'
 import { readSettings, updateSettings } from './settings'
 import { allowTrack } from './track-content'
 import { readTrackFiles } from './track-files'
+
+async function knownTrack(input: unknown): Promise<string> {
+  const path = z.string().parse(input)
+  if (!(await isKnownTrack(reposFile(), path))) throw new Error('That folder is not a known track')
+  return path
+}
 
 export function registerIpcHandlers(): void {
   ipcMain.handle(channels.getSettings, () => readSettings(settingsFile()))
@@ -30,9 +37,12 @@ export function registerIpcHandlers(): void {
   })
 
   ipcMain.handle(channels.getTrack, async (_event, input: unknown) => {
-    const path = z.string().parse(input)
-    if (!(await isKnownTrack(reposFile(), path)))
-      throw new Error('That folder is not a known track')
+    const path = await knownTrack(input)
     return { ...(await readTrackFiles(path)), contentUrl: allowTrack(path) }
+  })
+  ipcMain.handle(channels.searchTrack, async (_event, input: unknown, query: unknown) => {
+    const path = await knownTrack(input)
+    const words = z.string().trim().min(1).max(200).parse(query)
+    return searchTrack(path, await readTrackFiles(path), words)
   })
 }

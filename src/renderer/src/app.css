@@ -157,7 +157,7 @@ main {
   font-size: 0.9rem;
 }
 
-.lessons {
+.pages {
   display: grid;
   grid-template-columns: minmax(200px, 1fr) 3fr;
   gap: 16px;
@@ -165,10 +165,64 @@ main {
   height: calc(100vh - 200px);
 }
 
-.lesson-frame {
+.page-frame {
   width: 100%;
   height: 100%;
   border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
   border-radius: 8px;
   background: white;
+}
+
+.track-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.track-header input {
+  width: 260px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.result {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.result:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.kind {
+  font-size: 0.75rem;
+  opacity: 0.65;
+}
+
+.snippet {
+  font-size: 0.9rem;
+  opacity: 0.85;
 }
