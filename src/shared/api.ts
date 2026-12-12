@@ -1,16 +1,18 @@
-import type { Repo } from './repos'
+import type { LibraryRepo } from './library'
 import type { Settings, SettingsUpdate } from './settings'
 
 export const channels = {
   getSettings: 'settings:get',
   updateSettings: 'settings:update',
-  listRepos: 'repos:list',
+  getLibrary: 'library:get',
+  libraryChanged: 'library:changed',
   openRepo: 'repos:open'
 } as const
 
 export interface MnemosyneApi {
   getSettings(): Promise<Settings>
   updateSettings(update: SettingsUpdate): Promise<Settings>
-  listRepos(): Promise<Repo[]>
-  openRepo(): Promise<Repo[]>
+  getLibrary(): Promise<LibraryRepo[]>
+  onLibraryChanged(listener: (library: LibraryRepo[]) => void): () => void
+  openRepo(): Promise<void>
 }

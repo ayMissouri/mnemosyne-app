@@ -1,0 +1,42 @@
+:root {
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  height: 100vh;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px;
+  overflow-y: auto;
+  border-right: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.repo h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.repo ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.muted {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  opacity: 0.65;
+}
+
+main {
+  padding: 24px;
+}

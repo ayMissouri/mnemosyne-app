@@ -1,5 +1,5 @@
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -40,9 +40,10 @@ test('remembers the theme after a restart', async () => {
   await second.close()
 })
 
-test('opens a repository and remembers it', async () => {
+test('opens a repository and lists its tracks', async () => {
   const repo = join(userData, 'payments-service')
-  await mkdir(repo)
+  await mkdir(join(repo, '.mnemosyne', 'go-testing'), { recursive: true })
+  await writeFile(join(repo, '.mnemosyne', 'go-testing', 'MISSION.md'), '# Mission\n')
 
   const first = await launch()
   await first.evaluate(({ dialog }, folder) => {
@@ -50,10 +51,12 @@ test('opens a repository and remembers it', async () => {
   }, repo)
   const window = await first.firstWindow()
   await window.getByRole('button', { name: 'Open a repository' }).click()
-  await expect(window.getByRole('listitem')).toHaveText('payments-service')
+  const group = window.getByRole('region', { name: 'payments-service' })
+  await expect(group.getByRole('listitem')).toHaveText('go-testing')
   await first.close()
 
   const second = await launch()
-  await expect((await second.firstWindow()).getByRole('listitem')).toHaveText('payments-service')
+  const reopened = (await second.firstWindow()).getByRole('region', { name: 'payments-service' })
+  await expect(reopened.getByRole('listitem')).toHaveText('go-testing')
   await second.close()
 })

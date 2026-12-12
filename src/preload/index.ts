@@ -1,10 +1,16 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { channels, type MnemosyneApi } from '../shared/api'
+import type { LibraryRepo } from '../shared/library'
 
 const api: MnemosyneApi = {
   getSettings: () => ipcRenderer.invoke(channels.getSettings),
   updateSettings: (update) => ipcRenderer.invoke(channels.updateSettings, update),
-  listRepos: () => ipcRenderer.invoke(channels.listRepos),
+  getLibrary: () => ipcRenderer.invoke(channels.getLibrary),
+  onLibraryChanged: (listener) => {
+    const handler = (_event: IpcRendererEvent, library: LibraryRepo[]) => listener(library)
+    ipcRenderer.on(channels.libraryChanged, handler)
+    return () => ipcRenderer.removeListener(channels.libraryChanged, handler)
+  },
   openRepo: () => ipcRenderer.invoke(channels.openRepo)
 }
 
