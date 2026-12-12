@@ -27,8 +27,19 @@ export interface LearningRecord {
   implications: string
 }
 
+export interface Lesson {
+  number: number
+  file: string
+  title: string
+}
+
 export interface TrackFiles {
   mission: Mission | undefined
   notes: Notes | undefined
   records: LearningRecord[]
+  lessons: Lesson[]
+}
+
+export interface TrackView extends TrackFiles {
+  contentUrl: string
 }

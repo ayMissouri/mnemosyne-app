@@ -130,3 +130,44 @@ test('browses learning records and follows supersession', async () => {
   await expect(detail).toHaveText('Knows Go 1.22 gives each iteration its own variable')
   await app.close()
 })
+
+test('shows a lesson with its shared assets, isolated from the app', async () => {
+  const track = join(userData, 'payments-service', '.mnemosyne', 'go-testing')
+  await mkdir(join(track, 'lessons'), { recursive: true })
+  await mkdir(join(track, 'assets'))
+  await writeFile(join(track, 'MISSION.md'), '# Mission: Go testing\n')
+  await writeFile(join(track, 'assets', 'lesson.css'), 'h1 { color: rgb(200, 0, 0); }')
+  await writeFile(
+    join(track, 'assets', 'quiz.js'),
+    `let reach = 'isolated'
+     try { if (window.parent.mnemosyne || window.parent.document) reach = 'exposed' } catch {}
+     document.getElementById('quiz').textContent = 'Quiz ready, ' + reach`
+  )
+  await writeFile(
+    join(track, 'lessons', '0001-table-tests.html'),
+    `<!doctype html><html><head><title>Table-driven tests</title>
+     <link rel="stylesheet" href="../assets/lesson.css"></head>
+     <body><h1>Table-driven tests</h1><p id="quiz"></p>
+     <script src="../assets/quiz.js"></script></body></html>`
+  )
+
+  const app = await launch()
+  await app.evaluate(
+    ({ dialog }, folder) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+    },
+    join(userData, 'payments-service')
+  )
+  const window = await app.firstWindow()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await window.getByRole('button', { name: 'go-testing' }).click()
+  await window.getByRole('tab', { name: 'Lessons' }).click()
+
+  const lesson = window.frameLocator('iframe[title="Table-driven tests"]')
+  await expect(lesson.getByRole('heading', { name: 'Table-driven tests' })).toHaveCSS(
+    'color',
+    'rgb(200, 0, 0)'
+  )
+  await expect(lesson.getByText('Quiz ready, isolated')).toBeVisible()
+  await app.close()
+})

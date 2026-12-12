@@ -5,6 +5,7 @@ import { isKnownTrack, loadLibrary } from './library'
 import { reposFile, settingsFile } from './paths'
 import { rememberRepo } from './repos'
 import { readSettings, updateSettings } from './settings'
+import { allowTrack } from './track-content'
 import { readTrackFiles } from './track-files'
 
 export function registerIpcHandlers(): void {
@@ -32,6 +33,6 @@ export function registerIpcHandlers(): void {
     const path = z.string().parse(input)
     if (!(await isKnownTrack(reposFile(), path)))
       throw new Error('That folder is not a known track')
-    return readTrackFiles(path)
+    return { ...(await readTrackFiles(path)), contentUrl: allowTrack(path) }
   })
 }

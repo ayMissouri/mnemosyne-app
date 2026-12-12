@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import type { Track } from '../../shared/tracks'
-import type { TrackFiles } from '../../shared/track-files'
+import type { TrackView } from '../../shared/track-files'
+import { LessonsView } from './LessonsView'
 import { RecordsView } from './RecordsView'
 import { ResumeScreen } from './ResumeScreen'
 
-const tabs = ['Resume', 'Learning records'] as const
+const tabs = ['Resume', 'Lessons', 'Learning records'] as const
 type Tab = (typeof tabs)[number]
 
 export function TrackScreen({ track }: { track: Track }) {
-  const [files, setFiles] = useState<TrackFiles>()
+  const [files, setFiles] = useState<TrackView>()
   const [error, setError] = useState<string>()
   const [tab, setTab] = useState<Tab>('Resume')
 
@@ -37,11 +38,9 @@ export function TrackScreen({ track }: { track: Track }) {
         ))}
       </div>
       <div role="tabpanel" aria-label={tab}>
-        {tab === 'Resume' ? (
-          <ResumeScreen files={files} />
-        ) : (
-          <RecordsView records={files.records} />
-        )}
+        {tab === 'Resume' && <ResumeScreen files={files} />}
+        {tab === 'Lessons' && <LessonsView lessons={files.lessons} contentUrl={files.contentUrl} />}
+        {tab === 'Learning records' && <RecordsView records={files.records} />}
       </div>
     </article>
   )

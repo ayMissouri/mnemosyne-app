@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decideNavigation } from './navigation'
+import { decideFrameNavigation, decideNavigation } from './navigation'
 
 const app = 'file:///C:/Program%20Files/Mnemosyne/resources/app/out/renderer/index.html'
 
@@ -19,5 +19,20 @@ describe('decideNavigation', () => {
     expect(decideNavigation('file:///C:/Windows/System32/', app)).toBe('block')
     expect(decideNavigation('javascript:alert(1)', app)).toBe('block')
     expect(decideNavigation('not a url', app)).toBe('block')
+  })
+})
+
+describe('decideFrameNavigation', () => {
+  it('lets lessons link to each other and sends https links to the browser', () => {
+    expect(
+      decideFrameNavigation('mnemosyne-track://abc/lessons/0002-b.html', 'mnemosyne-track')
+    ).toBe('allow')
+    expect(decideFrameNavigation('https://go.dev/doc/', 'mnemosyne-track')).toBe('open-in-browser')
+  })
+
+  it('blocks everything else', () => {
+    expect(decideFrameNavigation('file:///C:/Users/', 'mnemosyne-track')).toBe('block')
+    expect(decideFrameNavigation('http://example.com/', 'mnemosyne-track')).toBe('block')
+    expect(decideFrameNavigation('nonsense', 'mnemosyne-track')).toBe('block')
   })
 })

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { registerIpcHandlers } from './ipc'
 import { useTestDataDirectory } from './paths'
 import { applySecurityPolicy } from './security'
+import { registerTrackScheme, serveTrackContent } from './track-content'
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -28,9 +29,11 @@ function createWindow(): void {
 }
 
 useTestDataDirectory()
+registerTrackScheme()
 
 app.whenReady().then(() => {
   applySecurityPolicy()
+  serveTrackContent()
   registerIpcHandlers()
   createWindow()
 

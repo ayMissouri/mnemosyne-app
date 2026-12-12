@@ -11,7 +11,8 @@ function policy(dev: boolean): string {
     "img-src 'self' data:",
     "object-src 'none'",
     "base-uri 'none'",
-    "form-action 'none'"
+    "form-action 'none'",
+    'frame-src mnemosyne-track:'
   ].join('; ')
 }
 

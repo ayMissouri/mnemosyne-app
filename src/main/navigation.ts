@@ -4,6 +4,13 @@ function withoutHash(url: URL): string {
   return url.href.slice(0, url.href.length - url.hash.length)
 }
 
+export function decideFrameNavigation(target: string, contentScheme: string): NavigationDecision {
+  if (!URL.canParse(target)) return 'block'
+  const { protocol } = new URL(target)
+  if (protocol === `${contentScheme}:`) return 'allow'
+  return protocol === 'https:' ? 'open-in-browser' : 'block'
+}
+
 export function decideNavigation(target: string, current: string): NavigationDecision {
   let targetUrl: URL
   try {

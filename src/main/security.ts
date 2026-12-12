@@ -1,9 +1,18 @@
 import { app, session, shell, type WebContents } from 'electron'
-import { decideNavigation } from './navigation'
+import { decideFrameNavigation, decideNavigation } from './navigation'
+import { trackScheme } from './track-content'
 
 function harden(contents: WebContents): void {
   contents.on('will-navigate', (event) => {
     const decision = decideNavigation(event.url, contents.getURL())
+    if (decision === 'allow') return
+    event.preventDefault()
+    if (decision === 'open-in-browser') shell.openExternal(event.url)
+  })
+
+  contents.on('will-frame-navigate', (event) => {
+    if (event.isMainFrame) return
+    const decision = decideFrameNavigation(event.url, trackScheme)
     if (decision === 'allow') return
     event.preventDefault()
     if (decision === 'open-in-browser') shell.openExternal(event.url)
