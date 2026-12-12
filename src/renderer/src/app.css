@@ -59,8 +59,8 @@ main {
   padding: 24px;
 }
 
-.resume {
-  max-width: 720px;
+.track-screen {
+  max-width: 900px;
 }
 
 .resume h2 {
@@ -80,4 +80,79 @@ main {
 .notes {
   margin: 0;
   white-space: pre-wrap;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.tabs button {
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected='true'] {
+  border-bottom-color: currentColor;
+  font-weight: 600;
+}
+
+.records {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 2fr;
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.record-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-list .track[aria-current='true'] {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.record-detail h2 {
+  margin-top: 0;
+}
+
+.badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.superseded {
+  font-weight: 600;
+}
+
+.link {
+  margin-right: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.record-detail > .notes {
+  margin-top: 12px;
+}
+
+.record-detail h3 {
+  margin: 20px 0 4px;
+  font-size: 0.9rem;
 }

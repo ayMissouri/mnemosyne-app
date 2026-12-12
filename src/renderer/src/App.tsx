@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Track } from '../../shared/tracks'
-import { ResumeScreen } from './ResumeScreen'
+import { TrackScreen } from './TrackScreen'
 import { Sidebar } from './Sidebar'
 
 export function App() {
@@ -11,7 +11,7 @@ export function App() {
       <Sidebar selected={track} onSelect={setTrack} />
       <main>
         {track ? (
-          <ResumeScreen key={track.path} track={track} />
+          <TrackScreen key={track.path} track={track} />
         ) : (
           <>
             <h1>Mnemosyne</h1>

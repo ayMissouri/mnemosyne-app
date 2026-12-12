@@ -1,5 +1,5 @@
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -33,6 +33,9 @@ test('opens the Mnemosyne window', async () => {
 test('remembers the theme after a restart', async () => {
   const first = await launch()
   await (await first.firstWindow()).getByLabel('Theme').selectOption('dark')
+  await expect
+    .poll(() => readFile(join(userData, 'settings.json'), 'utf8').catch(() => ''))
+    .toContain('"dark"')
   await first.close()
 
   const second = await launch()
@@ -89,5 +92,41 @@ test('shows where you left off in a track', async () => {
   await expect(window.getByText('Fix payments bugs on my own.')).toBeVisible()
   await expect(window.getByText('Finish the table tests exercise.')).toBeVisible()
   await expect(window.getByText('Writes table-driven tests')).toBeVisible()
+  await app.close()
+})
+
+test('browses learning records and follows supersession', async () => {
+  const track = join(userData, 'payments-service', '.mnemosyne', 'go-testing')
+  const records = join(track, 'learning-records')
+  await mkdir(records, { recursive: true })
+  await writeFile(join(track, 'MISSION.md'), '# Mission: Go testing\n')
+  await writeFile(
+    join(records, '0001-loop-variables.md'),
+    '---\nStatus: superseded by LR-0002\n---\n# Thinks loop variables are shared\n\nOld view.\n'
+  )
+  await writeFile(
+    join(records, '0002-loop-variables.md'),
+    '# Knows Go 1.22 gives each iteration its own variable\n\nCorrected.\n'
+  )
+
+  const app = await launch()
+  await app.evaluate(
+    ({ dialog }, folder) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+    },
+    join(userData, 'payments-service')
+  )
+  const window = await app.firstWindow()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await window.getByRole('button', { name: 'go-testing' }).click()
+  await window.getByRole('tab', { name: 'Learning records' }).click()
+
+  const detail = window.getByRole('tabpanel').getByRole('heading', { level: 2 })
+  await expect(detail).toHaveText('Knows Go 1.22 gives each iteration its own variable')
+
+  await window.getByRole('button', { name: /Thinks loop variables are shared/ }).click()
+  await expect(detail).toHaveText('Thinks loop variables are shared')
+  await window.getByRole('button', { name: 'LR-0002', exact: true }).click()
+  await expect(detail).toHaveText('Knows Go 1.22 gives each iteration its own variable')
   await app.close()
 })

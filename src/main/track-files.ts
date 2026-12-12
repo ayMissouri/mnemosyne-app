@@ -49,18 +49,18 @@ export function parseLearningRecord(file: string, markdown: string): LearningRec
   const document = parseDocument(markdown)
   const status = document.frontmatter['status'] ?? /^status:\s*(.*)$/im.exec(document.intro)?.[1]
   const supersededBy = /superseded by LR-(\d+)/i.exec(status ?? '')?.[1]
-  const summary = document.intro
+  const body = document.intro
     .split('\n')
     .filter((line) => !/^status:/i.test(line))
     .join('\n')
     .trim()
-    .split(/\n\s*\n/)[0]
 
   return {
     number: Number(number),
     file,
     title: document.title ?? file,
-    summary: summary ?? '',
+    summary: body.split(/\n\s*\n/)[0] ?? '',
+    body,
     supersededBy: supersededBy ? Number(supersededBy) : undefined,
     evidence: findSection(document, 'Evidence'),
     implications: findSection(document, 'Implications')

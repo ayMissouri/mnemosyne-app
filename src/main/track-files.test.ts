@@ -70,6 +70,7 @@ describe('parseLearningRecord', () => {
       number: 2,
       title: 'Writes table-driven tests unaided',
       summary: 'Built one in exercise 2 at rung 1.',
+      body: 'Built one in exercise 2 at rung 1.\n\nMore detail.',
       supersededBy: undefined
     })
   })

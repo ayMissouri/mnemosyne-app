@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react'
-import type { Track } from '../../shared/tracks'
 import type { TrackFiles } from '../../shared/track-files'
 
 function List({ items }: { items: string[] }) {
@@ -12,31 +10,12 @@ function List({ items }: { items: string[] }) {
   )
 }
 
-export function ResumeScreen({ track }: { track: Track }) {
-  const [files, setFiles] = useState<TrackFiles>()
-  const [error, setError] = useState<string>()
-
-  useEffect(() => {
-    let current = true
-    window.mnemosyne
-      .getTrack(track.path)
-      .then((loaded) => current && setFiles(loaded))
-      .catch(() => current && setError('This track could not be read.'))
-    return () => {
-      current = false
-    }
-  }, [track.path])
-
-  if (error) return <p role="alert">{error}</p>
-  if (!files) return null
-
+export function ResumeScreen({ files }: { files: TrackFiles }) {
   const { mission, notes, records } = files
   const known = records.filter((record) => record.supersededBy === undefined)
 
   return (
-    <article className="resume">
-      <h1>{mission?.topic ?? track.name}</h1>
-
+    <div className="resume">
       {mission?.why && <p className="why">{mission.why}</p>}
 
       {mission && mission.successLooksLike.length > 0 && (
@@ -75,6 +54,6 @@ export function ResumeScreen({ track }: { track: Track }) {
           <p className="muted">No learning records yet.</p>
         )}
       </section>
-    </article>
+    </div>
   )
 }

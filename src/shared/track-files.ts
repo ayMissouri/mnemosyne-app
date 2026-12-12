@@ -21,6 +21,7 @@ export interface LearningRecord {
   file: string
   title: string
   summary: string
+  body: string
   supersededBy: number | undefined
   evidence: string
   implications: string
