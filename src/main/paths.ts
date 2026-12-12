@@ -9,3 +9,7 @@ export function useTestDataDirectory(): void {
 export function settingsFile(): string {
   return join(app.getPath('userData'), 'settings.json')
 }
+
+export function reposFile(): string {
+  return join(app.getPath('userData'), 'repos.json')
+}
