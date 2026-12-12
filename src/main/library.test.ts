@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { loadLibrary } from './library'
+import { isKnownTrack, loadLibrary } from './library'
 import { rememberRepo } from './repos'
 
 let directory: string
@@ -39,4 +39,17 @@ it('lists each repo with its tracks, and marks repos that have gone missing', as
     },
     { path: blog, lastOpened: '2026-12-01T09:00:00.000Z', found: false, tracks: [] }
   ])
+})
+
+it('knows only the tracks inside remembered repos', async () => {
+  const track = join(directory, 'shop', '.mnemosyne', 'go-testing')
+  await mkdir(track, { recursive: true })
+  await writeFile(join(track, 'MISSION.md'), '# Mission\n')
+
+  expect(await isKnownTrack(reposFile, track)).toBe(false)
+
+  await rememberRepo(reposFile, join(directory, 'shop'))
+  expect(await isKnownTrack(reposFile, track)).toBe(true)
+  expect(await isKnownTrack(reposFile, join(directory, 'shop'))).toBe(false)
+  expect(await isKnownTrack(reposFile, join(directory, 'elsewhere'))).toBe(false)
 })

@@ -60,3 +60,34 @@ test('opens a repository and lists its tracks', async () => {
   await expect(reopened.getByRole('listitem')).toHaveText('go-testing')
   await second.close()
 })
+
+test('shows where you left off in a track', async () => {
+  const track = join(userData, 'payments-service', '.mnemosyne', 'go-testing')
+  await mkdir(join(track, 'learning-records'), { recursive: true })
+  await writeFile(
+    join(track, 'MISSION.md'),
+    '# Mission: Go testing\n\n## Why\nFix payments bugs on my own.\n'
+  )
+  await writeFile(join(track, 'NOTES.md'), '## Next\nFinish the table tests exercise.\n')
+  await writeFile(
+    join(track, 'learning-records', '0001-table-tests.md'),
+    '# Writes table-driven tests\n\nDone unaided.\n'
+  )
+
+  const app = await launch()
+  await app.evaluate(
+    ({ dialog }, folder) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+    },
+    join(userData, 'payments-service')
+  )
+  const window = await app.firstWindow()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await window.getByRole('button', { name: 'go-testing' }).click()
+
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText('Go testing')
+  await expect(window.getByText('Fix payments bugs on my own.')).toBeVisible()
+  await expect(window.getByText('Finish the table tests exercise.')).toBeVisible()
+  await expect(window.getByText('Writes table-driven tests')).toBeVisible()
+  await app.close()
+})

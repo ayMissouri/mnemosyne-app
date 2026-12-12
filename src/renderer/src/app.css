@@ -28,7 +28,25 @@ body {
 
 .repo ul {
   margin: 6px 0 0;
-  padding-left: 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.track {
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.track:hover,
+.track[aria-current='page'] {
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 .muted {
@@ -39,4 +57,27 @@ body {
 
 main {
   padding: 24px;
+}
+
+.resume {
+  max-width: 720px;
+}
+
+.resume h2 {
+  margin-top: 28px;
+  font-size: 1.05rem;
+}
+
+.resume h3 {
+  margin: 12px 0 4px;
+  font-size: 0.9rem;
+}
+
+.why {
+  font-size: 1.05rem;
+}
+
+.notes {
+  margin: 0;
+  white-space: pre-wrap;
 }

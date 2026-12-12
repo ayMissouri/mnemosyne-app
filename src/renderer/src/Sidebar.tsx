@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { LibraryRepo } from '../../shared/library'
+import type { Track } from '../../shared/tracks'
+import { ThemePicker } from './ThemePicker'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
@@ -7,7 +9,12 @@ function folderName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).pop() ?? path
 }
 
-function RepoGroup({ repo }: { repo: LibraryRepo }) {
+interface Selection {
+  selected: Track | undefined
+  onSelect: (track: Track) => void
+}
+
+function RepoGroup({ repo, selected, onSelect }: { repo: LibraryRepo } & Selection) {
   const name = folderName(repo.path)
 
   return (
@@ -19,7 +26,15 @@ function RepoGroup({ repo }: { repo: LibraryRepo }) {
       {repo.tracks.length > 0 ? (
         <ul>
           {repo.tracks.map((track) => (
-            <li key={track.path}>{track.name}</li>
+            <li key={track.path}>
+              <button
+                className="track"
+                aria-current={track.path === selected?.path ? 'page' : undefined}
+                onClick={() => onSelect(track)}
+              >
+                {track.name}
+              </button>
+            </li>
           ))}
         </ul>
       ) : (
@@ -29,7 +44,7 @@ function RepoGroup({ repo }: { repo: LibraryRepo }) {
   )
 }
 
-export function Sidebar() {
+export function Sidebar({ selected, onSelect }: Selection) {
   const [library, setLibrary] = useState<LibraryRepo[]>([])
 
   useEffect(() => {
@@ -40,9 +55,10 @@ export function Sidebar() {
   return (
     <nav className="sidebar" aria-label="Tracks">
       {library.map((repo) => (
-        <RepoGroup key={repo.path} repo={repo} />
+        <RepoGroup key={repo.path} repo={repo} selected={selected} onSelect={onSelect} />
       ))}
       <button onClick={() => window.mnemosyne.openRepo()}>Open a repository</button>
+      <ThemePicker />
     </nav>
   )
 }

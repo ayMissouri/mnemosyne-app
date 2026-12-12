@@ -1,12 +1,14 @@
 import type { LibraryRepo } from './library'
 import type { Settings, SettingsUpdate } from './settings'
+import type { TrackFiles } from './track-files'
 
 export const channels = {
   getSettings: 'settings:get',
   updateSettings: 'settings:update',
   getLibrary: 'library:get',
   libraryChanged: 'library:changed',
-  openRepo: 'repos:open'
+  openRepo: 'repos:open',
+  getTrack: 'track:get'
 } as const
 
 export interface MnemosyneApi {
@@ -15,4 +17,5 @@ export interface MnemosyneApi {
   getLibrary(): Promise<LibraryRepo[]>
   onLibraryChanged(listener: (library: LibraryRepo[]) => void): () => void
   openRepo(): Promise<void>
+  getTrack(path: string): Promise<TrackFiles>
 }

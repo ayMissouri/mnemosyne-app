@@ -1,13 +1,23 @@
+import { useState } from 'react'
+import type { Track } from '../../shared/tracks'
+import { ResumeScreen } from './ResumeScreen'
 import { Sidebar } from './Sidebar'
-import { ThemePicker } from './ThemePicker'
 
 export function App() {
+  const [track, setTrack] = useState<Track>()
+
   return (
     <div className="layout">
-      <Sidebar />
+      <Sidebar selected={track} onSelect={setTrack} />
       <main>
-        <h1>Mnemosyne</h1>
-        <ThemePicker />
+        {track ? (
+          <ResumeScreen key={track.path} track={track} />
+        ) : (
+          <>
+            <h1>Mnemosyne</h1>
+            <p className="muted">Pick a track to see where you left off.</p>
+          </>
+        )}
       </main>
     </div>
   )

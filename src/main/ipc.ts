@@ -1,9 +1,11 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
+import { z } from 'zod'
 import { channels } from '../shared/api'
-import { loadLibrary } from './library'
+import { isKnownTrack, loadLibrary } from './library'
 import { reposFile, settingsFile } from './paths'
 import { rememberRepo } from './repos'
 import { readSettings, updateSettings } from './settings'
+import { readTrackFiles } from './track-files'
 
 export function registerIpcHandlers(): void {
   ipcMain.handle(channels.getSettings, () => readSettings(settingsFile()))
@@ -24,5 +26,12 @@ export function registerIpcHandlers(): void {
 
     await rememberRepo(reposFile(), folder)
     event.sender.send(channels.libraryChanged, await loadLibrary(reposFile()))
+  })
+
+  ipcMain.handle(channels.getTrack, async (_event, input: unknown) => {
+    const path = z.string().parse(input)
+    if (!(await isKnownTrack(reposFile(), path)))
+      throw new Error('That folder is not a known track')
+    return readTrackFiles(path)
   })
 }
