@@ -50,6 +50,13 @@ describe('isInside', () => {
     expect(isInside('/work/Shop', '/work/shop/main.go', 'darwin')).toBe(true)
     expect(isInside('/work/Shop', '/work/shop/main.go', 'linux')).toBe(false)
   })
+
+  it('understands Windows paths', () => {
+    expect(isInside('C:\\work\\Shop', 'c:\\work\\shop\\cmd\\main.go', 'win32')).toBe(true)
+    expect(isInside('C:\\work\\shop', 'C:/work/shop/main.go', 'win32')).toBe(true)
+    expect(isInside('C:\\work\\shop', 'D:\\work\\shop\\main.go', 'win32')).toBe(false)
+    expect(isInside('C:\\work\\shop', 'C:\\work\\shopping\\main.go', 'win32')).toBe(false)
+  })
 })
 
 describe('rememberRepo', () => {

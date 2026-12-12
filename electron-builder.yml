@@ -1,0 +1,26 @@
+appId: com.aymissouri.mnemosyne
+productName: Mnemosyne
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+publish: null
+
+mac:
+  category: public.app-category.education
+  target:
+    - target: dmg
+      arch: arm64
+  sign:
+    identity: '-'
+
+win:
+  target:
+    - target: nsis
+      arch: x64
+
+nsis:
+  oneClick: true
+  perMachine: false

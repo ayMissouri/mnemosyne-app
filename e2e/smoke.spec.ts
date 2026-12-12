@@ -6,8 +6,9 @@ import { join } from 'node:path'
 let userData: string
 
 function launch(): Promise<ElectronApplication> {
+  const executablePath = process.env['MNEMOSYNE_EXECUTABLE']
   return electron.launch({
-    args: ['.'],
+    ...(executablePath ? { executablePath } : { args: ['.'] }),
     env: { ...process.env, MNEMOSYNE_USER_DATA: userData }
   })
 }

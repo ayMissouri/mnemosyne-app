@@ -1,23 +1,25 @@
 import { stat } from 'node:fs/promises'
-import { isAbsolute, relative, resolve } from 'node:path'
+import { posix, resolve, win32 } from 'node:path'
 import { z } from 'zod'
 import { repoSchema, type Repo } from '../shared/repos'
 import { readJsonFile, writeJsonFile } from './json-file'
 
 const reposFileSchema = z.object({ repos: z.array(repoSchema) })
 
-export function samePath(a: string, b: string, platform = process.platform): boolean {
-  const first = resolve(a)
-  const second = resolve(b)
+function normalised(path: string, platform: NodeJS.Platform): string {
+  const resolved = (platform === 'win32' ? win32 : posix).resolve(path)
   // Windows and macOS file systems ignore letter case by default.
-  return platform === 'linux' ? first === second : first.toLowerCase() === second.toLowerCase()
+  return platform === 'linux' ? resolved : resolved.toLowerCase()
+}
+
+export function samePath(a: string, b: string, platform = process.platform): boolean {
+  return normalised(a, platform) === normalised(b, platform)
 }
 
 export function isInside(parent: string, child: string, platform = process.platform): boolean {
-  const fold = (path: string) =>
-    platform === 'linux' ? resolve(path) : resolve(path).toLowerCase()
-  const inside = relative(fold(parent), fold(child))
-  return inside === '' || (!inside.startsWith('..') && !isAbsolute(inside))
+  const paths = platform === 'win32' ? win32 : posix
+  const inside = paths.relative(normalised(parent, platform), normalised(child, platform))
+  return inside === '' || (!inside.startsWith('..') && !paths.isAbsolute(inside))
 }
 
 export async function readRepos(file: string): Promise<Repo[]> {

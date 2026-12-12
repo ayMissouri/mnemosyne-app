@@ -1,0 +1,38 @@
+name: Preview build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            executable: release/mac-arm64/Mnemosyne.app/Contents/MacOS/Mnemosyne
+            installer: release/*.dmg
+          - os: windows-latest
+            executable: release/win-unpacked/Mnemosyne.exe
+            installer: release/*.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run package
+
+      - run: npx playwright test
+        env:
+          MNEMOSYNE_EXECUTABLE: ${{ github.workspace }}/${{ matrix.executable }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Mnemosyne-${{ runner.os }}
+          path: ${{ matrix.installer }}
+          if-no-files-found: error

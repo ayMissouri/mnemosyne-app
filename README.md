@@ -25,3 +25,12 @@ npm test              # Vitest
 ```
 
 CI runs all of them, plus a build, on macOS and Windows for every push to `main`.
+
+## Preview builds
+
+The **Preview build** workflow packages the app for macOS (Apple Silicon) and Windows, runs the smoke tests against each packaged app, and attaches the installers to the run. `npm run package` does the same for your own machine, into `release/`.
+
+Preview builds are not signed with a developer certificate yet, so each system warns on first launch:
+
+- **macOS:** open the `.dmg` and drag Mnemosyne to Applications. If macOS says it cannot check the app, open **System Settings → Privacy & Security**, scroll to Security and click **Open Anyway**.
+- **Windows:** run the installer. If SmartScreen says it protected your PC, click **More info**, then **Run anyway**.
