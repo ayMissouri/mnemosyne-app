@@ -1,5 +1,7 @@
 import { app, session, shell, type WebContents } from 'electron'
 import { decideFrameNavigation, decideNavigation } from './navigation'
+import { parseEditorUrl } from './editor'
+import { openInEditor } from './open-in-editor'
 import { trackScheme } from './track-content'
 
 function harden(contents: WebContents): void {
@@ -16,6 +18,8 @@ function harden(contents: WebContents): void {
     if (decision === 'allow') return
     event.preventDefault()
     if (decision === 'open-in-browser') shell.openExternal(event.url)
+    const target = decision === 'open-in-editor' ? parseEditorUrl(event.url) : undefined
+    if (target) openInEditor(target.path, target.line).catch((error) => console.warn(error))
   })
 
   contents.setWindowOpenHandler(({ url }) => {

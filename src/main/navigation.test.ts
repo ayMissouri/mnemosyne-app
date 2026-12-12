@@ -28,6 +28,9 @@ describe('decideFrameNavigation', () => {
       decideFrameNavigation('mnemosyne-track://abc/lessons/0002-b.html', 'mnemosyne-track')
     ).toBe('allow')
     expect(decideFrameNavigation('https://go.dev/doc/', 'mnemosyne-track')).toBe('open-in-browser')
+    expect(decideFrameNavigation('vscode://file/work/shop/main.go:3', 'mnemosyne-track')).toBe(
+      'open-in-editor'
+    )
   })
 
   it('blocks everything else', () => {

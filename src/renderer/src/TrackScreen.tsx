@@ -66,6 +66,7 @@ export function TrackScreen({ track }: { track: Track }) {
     <article className="track-screen">
       <header className="track-header">
         <h1>{files.mission?.topic ?? track.name}</h1>
+        <button onClick={() => window.mnemosyne.openInEditor(track.repo)}>Open in editor</button>
         <input
           type="search"
           aria-label="Search this track"

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { LibraryRepo } from '../../shared/library'
 import type { Track } from '../../shared/tracks'
-import { ThemePicker } from './ThemePicker'
+import { SettingsPanel } from './SettingsPanel'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
@@ -58,7 +58,7 @@ export function Sidebar({ selected, onSelect }: Selection) {
         <RepoGroup key={repo.path} repo={repo} selected={selected} onSelect={onSelect} />
       ))}
       <button onClick={() => window.mnemosyne.openRepo()}>Open a repository</button>
-      <ThemePicker />
+      <SettingsPanel />
     </nav>
   )
 }

@@ -176,8 +176,11 @@ main {
 .track-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
+}
+
+.track-header h1 {
+  margin-right: auto;
 }
 
 .track-header input {
@@ -225,4 +228,16 @@ main {
 .snippet {
   font-size: 0.9rem;
   opacity: 0.85;
+}
+
+.settings {
+  display: grid;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.settings label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }

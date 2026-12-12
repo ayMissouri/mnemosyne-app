@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { readRepos, rememberRepo, samePath } from './repos'
+import { isInside, readRepos, rememberRepo, samePath } from './repos'
 
 let directory: string
 let file: string
@@ -31,6 +31,24 @@ describe('samePath', () => {
 
   it('treats a trailing separator as the same folder', () => {
     expect(samePath('/work/shop/', '/work/shop', 'linux')).toBe(true)
+  })
+})
+
+describe('isInside', () => {
+  it('accepts the folder itself and anything below it', () => {
+    expect(isInside('/work/shop', '/work/shop', 'linux')).toBe(true)
+    expect(isInside('/work/shop', '/work/shop/cmd/main.go', 'linux')).toBe(true)
+  })
+
+  it('rejects neighbours and paths that climb out', () => {
+    expect(isInside('/work/shop', '/work/shopping/main.go', 'linux')).toBe(false)
+    expect(isInside('/work/shop', '/work/shop/../blog/main.go', 'linux')).toBe(false)
+    expect(isInside('/work/shop', '/etc/passwd', 'linux')).toBe(false)
+  })
+
+  it('ignores letter case on Windows and macOS only', () => {
+    expect(isInside('/work/Shop', '/work/shop/main.go', 'darwin')).toBe(true)
+    expect(isInside('/work/Shop', '/work/shop/main.go', 'linux')).toBe(false)
   })
 })
 

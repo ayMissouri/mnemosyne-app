@@ -32,8 +32,18 @@ describe('findTracks', () => {
     await addFile('.mnemosyne', 'debugging', 'MISSION.md')
 
     expect(await findTracks(repo)).toEqual([
-      { name: 'debugging', path: join(repo, '.mnemosyne', 'debugging'), layout: 'folder' },
-      { name: 'go-testing', path: join(repo, '.mnemosyne', 'go-testing'), layout: 'folder' }
+      {
+        name: 'debugging',
+        path: join(repo, '.mnemosyne', 'debugging'),
+        repo: repo,
+        layout: 'folder'
+      },
+      {
+        name: 'go-testing',
+        path: join(repo, '.mnemosyne', 'go-testing'),
+        repo: repo,
+        layout: 'folder'
+      }
     ])
   })
 
@@ -49,7 +59,7 @@ describe('findTracks', () => {
     await addFile('.mnemosyne', 'MISSION.md')
 
     expect(await findTracks(repo)).toEqual([
-      { name: 'shop', path: join(repo, '.mnemosyne'), layout: 'flat' }
+      { name: 'shop', path: join(repo, '.mnemosyne'), repo: repo, layout: 'flat' }
     ])
   })
 
@@ -58,7 +68,7 @@ describe('findTracks', () => {
     await addFile('learning-go', 'MISSION.md')
 
     expect(await findTracks(repo)).toEqual([
-      { name: 'learning-go', path: join(repo, 'learning-go'), layout: 'folder' }
+      { name: 'learning-go', path: join(repo, 'learning-go'), repo: repo, layout: 'folder' }
     ])
   })
 })

@@ -18,29 +18,37 @@ afterEach(async () => {
 
 describe('readSettings', () => {
   it('returns the defaults when there is no file yet', async () => {
-    expect(await readSettings(file)).toEqual({ theme: 'system' })
+    expect(await readSettings(file)).toEqual({ theme: 'system', editor: 'vscode' })
   })
 
   it('returns the defaults when the file is not valid', async () => {
     await updateSettings(file, {})
     await writeFile(file, '{ not json')
-    expect(await readSettings(file)).toEqual({ theme: 'system' })
+    expect(await readSettings(file)).toEqual({ theme: 'system', editor: 'vscode' })
 
     await writeFile(file, JSON.stringify({ theme: 'purple' }))
-    expect(await readSettings(file)).toEqual({ theme: 'system' })
+    expect(await readSettings(file)).toEqual({ theme: 'system', editor: 'vscode' })
   })
 })
 
 describe('updateSettings', () => {
-  it('saves a change and reads it back', async () => {
-    expect(await updateSettings(file, { theme: 'dark' })).toEqual({ theme: 'dark' })
-    expect(await readSettings(file)).toEqual({ theme: 'dark' })
-    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({ theme: 'dark' })
+  it('saves a change, reads it back and keeps other settings', async () => {
+    expect(await updateSettings(file, { theme: 'dark' })).toEqual({
+      theme: 'dark',
+      editor: 'vscode'
+    })
+    expect(await readSettings(file)).toEqual({ theme: 'dark', editor: 'vscode' })
+    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({ theme: 'dark', editor: 'vscode' })
+
+    expect(await updateSettings(file, { editor: 'cursor' })).toEqual({
+      theme: 'dark',
+      editor: 'cursor'
+    })
   })
 
   it('rejects unknown settings and invalid values without saving', async () => {
     await expect(updateSettings(file, { theme: 'purple' })).rejects.toThrow()
     await expect(updateSettings(file, { colour: 'red' })).rejects.toThrow()
-    expect(await readSettings(file)).toEqual({ theme: 'system' })
+    expect(await readSettings(file)).toEqual({ theme: 'system', editor: 'vscode' })
   })
 })

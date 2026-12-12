@@ -12,7 +12,7 @@ function policy(dev: boolean): string {
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
-    'frame-src mnemosyne-track:'
+    'frame-src mnemosyne-track: vscode: vscode-insiders: cursor: windsurf: vscodium:'
   ].join('; ')
 }
 

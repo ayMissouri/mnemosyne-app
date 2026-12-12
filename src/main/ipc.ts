@@ -6,6 +6,7 @@ import { reposFile, settingsFile } from './paths'
 import { rememberRepo } from './repos'
 import { searchTrack } from './search'
 import { readSettings, updateSettings } from './settings'
+import { openInEditor } from './open-in-editor'
 import { allowTrack } from './track-content'
 import { readTrackFiles } from './track-files'
 
@@ -45,4 +46,7 @@ export function registerIpcHandlers(): void {
     const words = z.string().trim().min(1).max(200).parse(query)
     return searchTrack(path, await readTrackFiles(path), words)
   })
+  ipcMain.handle(channels.openInEditor, (_event, path: unknown, line: unknown) =>
+    openInEditor(z.string().parse(path), z.number().int().positive().optional().parse(line))
+  )
 }

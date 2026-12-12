@@ -220,3 +220,46 @@ test('browses reference documents and searches the whole track', async () => {
   )
   await app.close()
 })
+
+test('opens the repo and lesson code links in the chosen editor', async () => {
+  const repo = join(userData, 'payments-service')
+  const track = join(repo, '.mnemosyne', 'go-testing')
+  await mkdir(join(track, 'lessons'), { recursive: true })
+  await writeFile(join(track, 'MISSION.md'), '# Mission: Go testing\n')
+  const inRepo = `vscode://file/${join(repo, 'refunds.go').replace(/\\/g, '/')}:42`
+  await writeFile(
+    join(track, 'lessons', '0001-refunds.html'),
+    `<title>Refunds</title>
+     <a href="${inRepo}">Open refunds.go</a>
+     <a href="vscode://file/etc/passwd">Open something else</a>`
+  )
+
+  const app = await launch()
+  await app.evaluate(({ dialog, shell }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+    const opened: string[] = []
+    Object.assign(globalThis, { opened })
+    shell.openExternal = async (url) => {
+      opened.push(url)
+    }
+  }, repo)
+  const openedUrls = () =>
+    app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)
+
+  const window = await app.firstWindow()
+  await window.getByLabel('Editor').selectOption('cursor')
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await window.getByRole('button', { name: 'go-testing' }).click()
+
+  await window.getByRole('button', { name: 'Open in editor' }).click()
+  await expect.poll(openedUrls).toHaveLength(1)
+  expect((await openedUrls())[0]).toMatch(/^cursor:\/\/file\/.*payments-service$/)
+
+  await window.getByRole('tab', { name: 'Lessons' }).click()
+  const lesson = window.frameLocator('iframe[title="Refunds"]')
+  await lesson.getByRole('link', { name: 'Open something else' }).click()
+  await lesson.getByRole('link', { name: 'Open refunds.go' }).click()
+  await expect.poll(openedUrls).toHaveLength(2)
+  expect((await openedUrls())[1]).toMatch(/^cursor:\/\/file\/.*payments-service\/refunds\.go:42$/)
+  await app.close()
+})

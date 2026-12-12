@@ -34,7 +34,12 @@ it('lists each repo with its tracks, and marks repos that have gone missing', as
       lastOpened: '2026-12-02T09:00:00.000Z',
       found: true,
       tracks: [
-        { name: 'go-testing', path: join(shop, '.mnemosyne', 'go-testing'), layout: 'folder' }
+        {
+          name: 'go-testing',
+          path: join(shop, '.mnemosyne', 'go-testing'),
+          repo: shop,
+          layout: 'folder'
+        }
       ]
     },
     { path: blog, lastOpened: '2026-12-01T09:00:00.000Z', found: false, tracks: [] }

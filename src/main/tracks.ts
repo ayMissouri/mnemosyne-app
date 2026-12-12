@@ -24,7 +24,7 @@ export async function findTracks(repo: string): Promise<Track[]> {
   if (!root) return []
 
   if (await exists(join(root, 'MISSION.md'), 'file')) {
-    return [{ name: basename(repo), path: root, layout: 'flat' }]
+    return [{ name: basename(repo), path: root, repo, layout: 'flat' }]
   }
 
   const folders = (await readdir(root, { withFileTypes: true })).filter(
@@ -34,7 +34,7 @@ export async function findTracks(repo: string): Promise<Track[]> {
   for (const folder of folders) {
     const path = join(root, folder.name)
     if (await exists(join(path, 'MISSION.md'), 'file')) {
-      tracks.push({ name: folder.name, path, layout: 'folder' })
+      tracks.push({ name: folder.name, path, repo, layout: 'folder' })
     }
   }
   return tracks.sort((a, b) => a.name.localeCompare(b.name))

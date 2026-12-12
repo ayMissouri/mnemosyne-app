@@ -1,5 +1,5 @@
 import { stat } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { isAbsolute, relative, resolve } from 'node:path'
 import { z } from 'zod'
 import { repoSchema, type Repo } from '../shared/repos'
 import { readJsonFile, writeJsonFile } from './json-file'
@@ -11,6 +11,13 @@ export function samePath(a: string, b: string, platform = process.platform): boo
   const second = resolve(b)
   // Windows and macOS file systems ignore letter case by default.
   return platform === 'linux' ? first === second : first.toLowerCase() === second.toLowerCase()
+}
+
+export function isInside(parent: string, child: string, platform = process.platform): boolean {
+  const fold = (path: string) =>
+    platform === 'linux' ? resolve(path) : resolve(path).toLowerCase()
+  const inside = relative(fold(parent), fold(child))
+  return inside === '' || (!inside.startsWith('..') && !isAbsolute(inside))
 }
 
 export async function readRepos(file: string): Promise<Repo[]> {

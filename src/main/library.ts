@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import type { LibraryRepo } from '../shared/library'
-import { readRepos, samePath } from './repos'
+import { isInside, readRepos, samePath } from './repos'
 import { findTracks } from './tracks'
 
 async function isFolder(path: string): Promise<boolean> {
@@ -24,4 +24,8 @@ export async function loadLibrary(reposFile: string): Promise<LibraryRepo[]> {
 export async function isKnownTrack(reposFile: string, path: string): Promise<boolean> {
   const library = await loadLibrary(reposFile)
   return library.some((repo) => repo.tracks.some((track) => samePath(track.path, path)))
+}
+
+export async function isInsideKnownRepo(reposFile: string, path: string): Promise<boolean> {
+  return (await readRepos(reposFile)).some((repo) => isInside(repo.path, path))
 }

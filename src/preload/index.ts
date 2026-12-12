@@ -13,7 +13,8 @@ const api: MnemosyneApi = {
   },
   openRepo: () => ipcRenderer.invoke(channels.openRepo),
   getTrack: (path) => ipcRenderer.invoke(channels.getTrack, path),
-  searchTrack: (path, query) => ipcRenderer.invoke(channels.searchTrack, path, query)
+  searchTrack: (path, query) => ipcRenderer.invoke(channels.searchTrack, path, query),
+  openInEditor: (path, line) => ipcRenderer.invoke(channels.openInEditor, path, line)
 }
 
 contextBridge.exposeInMainWorld('mnemosyne', api)

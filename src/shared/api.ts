@@ -9,7 +9,8 @@ export const channels = {
   libraryChanged: 'library:changed',
   openRepo: 'repos:open',
   getTrack: 'track:get',
-  searchTrack: 'track:search'
+  searchTrack: 'track:search',
+  openInEditor: 'editor:open'
 } as const
 
 export interface MnemosyneApi {
@@ -20,4 +21,5 @@ export interface MnemosyneApi {
   openRepo(): Promise<void>
   getTrack(path: string): Promise<TrackView>
   searchTrack(path: string, query: string): Promise<SearchResult[]>
+  openInEditor(path: string, line?: number): Promise<void>
 }
