@@ -263,3 +263,35 @@ test('opens the repo and lesson code links in the chosen editor', async () => {
   expect((await openedUrls())[1]).toMatch(/^cursor:\/\/file\/.*payments-service\/refunds\.go:42$/)
   await app.close()
 })
+
+test('picks up new tracks and records written while the app is open', async () => {
+  const repo = join(userData, 'payments-service')
+  const track = join(repo, '.mnemosyne', 'go-testing')
+  await mkdir(join(repo, '.git'), { recursive: true })
+  await mkdir(track, { recursive: true })
+  await writeFile(join(track, 'MISSION.md'), '# Mission: Go testing\n')
+
+  const app = await launch()
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+  }, repo)
+  const window = await app.firstWindow()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await window.getByRole('button', { name: 'go-testing' }).click()
+  await window.getByRole('tab', { name: 'Learning records' }).click()
+  await expect(window.getByText('No learning records yet')).toBeVisible()
+
+  await mkdir(join(track, 'learning-records'))
+  await writeFile(
+    join(track, 'learning-records', '0001-table-tests.md'),
+    '# Writes table-driven tests\n\nDone unaided.\n'
+  )
+  await expect(window.getByRole('tabpanel').getByRole('heading', { level: 2 })).toHaveText(
+    'Writes table-driven tests'
+  )
+
+  await mkdir(join(repo, '.mnemosyne', 'debugging'))
+  await writeFile(join(repo, '.mnemosyne', 'debugging', 'MISSION.md'), '# Mission: Debugging\n')
+  await expect(window.getByRole('button', { name: 'debugging' })).toBeVisible()
+  await app.close()
+})

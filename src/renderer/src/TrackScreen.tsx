@@ -12,6 +12,7 @@ type Tab = (typeof tabs)[number]
 export function TrackScreen({ track }: { track: Track }) {
   const [files, setFiles] = useState<TrackView>()
   const [error, setError] = useState<string>()
+  const [version, setVersion] = useState(0)
   const [tab, setTab] = useState<Tab>('Resume')
   const [openLesson, setOpenLesson] = useState<string>()
   const [openReference, setOpenReference] = useState<string>()
@@ -28,7 +29,9 @@ export function TrackScreen({ track }: { track: Track }) {
     return () => {
       current = false
     }
-  }, [track.path])
+  }, [track.path, version])
+
+  useEffect(() => window.mnemosyne.onTracksChanged(() => setVersion((v) => v + 1)), [])
 
   useEffect(() => {
     const words = query.trim()

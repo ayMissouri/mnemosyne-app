@@ -7,6 +7,7 @@ export const channels = {
   updateSettings: 'settings:update',
   getLibrary: 'library:get',
   libraryChanged: 'library:changed',
+  tracksChanged: 'tracks:changed',
   openRepo: 'repos:open',
   getTrack: 'track:get',
   searchTrack: 'track:search',
@@ -18,6 +19,7 @@ export interface MnemosyneApi {
   updateSettings(update: SettingsUpdate): Promise<Settings>
   getLibrary(): Promise<LibraryRepo[]>
   onLibraryChanged(listener: (library: LibraryRepo[]) => void): () => void
+  onTracksChanged(listener: () => void): () => void
   openRepo(): Promise<void>
   getTrack(path: string): Promise<TrackView>
   searchTrack(path: string, query: string): Promise<SearchResult[]>

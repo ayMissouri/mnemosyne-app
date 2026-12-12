@@ -11,6 +11,11 @@ const api: MnemosyneApi = {
     ipcRenderer.on(channels.libraryChanged, handler)
     return () => ipcRenderer.removeListener(channels.libraryChanged, handler)
   },
+  onTracksChanged: (listener) => {
+    const handler = () => listener()
+    ipcRenderer.on(channels.tracksChanged, handler)
+    return () => ipcRenderer.removeListener(channels.tracksChanged, handler)
+  },
   openRepo: () => ipcRenderer.invoke(channels.openRepo),
   getTrack: (path) => ipcRenderer.invoke(channels.getTrack, path),
   searchTrack: (path, query) => ipcRenderer.invoke(channels.searchTrack, path, query),

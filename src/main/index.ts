@@ -1,6 +1,7 @@
 import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import { registerIpcHandlers } from './ipc'
+import { startLiveRefresh } from './live-refresh'
 import { useTestDataDirectory } from './paths'
 import { applySecurityPolicy } from './security'
 import { registerTrackScheme, serveTrackContent } from './track-content'
@@ -35,6 +36,7 @@ app.whenReady().then(() => {
   applySecurityPolicy()
   serveTrackContent()
   registerIpcHandlers()
+  startLiveRefresh()
   createWindow()
 
   app.on('activate', () => {

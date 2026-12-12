@@ -6,6 +6,7 @@ import { reposFile, settingsFile } from './paths'
 import { rememberRepo } from './repos'
 import { searchTrack } from './search'
 import { readSettings, updateSettings } from './settings'
+import { broadcastChanges, refreshWatches } from './live-refresh'
 import { openInEditor } from './open-in-editor'
 import { allowTrack } from './track-content'
 import { readTrackFiles } from './track-files'
@@ -34,7 +35,8 @@ export function registerIpcHandlers(): void {
     if (choice.canceled || !folder) return
 
     await rememberRepo(reposFile(), folder)
-    event.sender.send(channels.libraryChanged, await loadLibrary(reposFile()))
+    await refreshWatches()
+    await broadcastChanges()
   })
 
   ipcMain.handle(channels.getTrack, async (_event, input: unknown) => {
