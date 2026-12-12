@@ -3,6 +3,8 @@ productName: Mnemosyne
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 directories:
   output: release
+asarUnpack:
+  - node_modules/@anthropic-ai/claude-agent-sdk-*/claude*
 files:
   - out/**
   - package.json

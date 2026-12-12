@@ -1,15 +1,15 @@
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 let userData: string
 
-function launch(): Promise<ElectronApplication> {
+function launch(extraEnv: NodeJS.ProcessEnv = {}): Promise<ElectronApplication> {
   const executablePath = process.env['MNEMOSYNE_EXECUTABLE']
   return electron.launch({
     ...(executablePath ? { executablePath } : { args: ['.'] }),
-    env: { ...process.env, MNEMOSYNE_USER_DATA: userData }
+    env: { ...process.env, MNEMOSYNE_USER_DATA: userData, ...extraEnv }
   })
 }
 
@@ -19,6 +19,44 @@ test.beforeEach(async () => {
 
 test.afterEach(async () => {
   await rm(userData, { recursive: true, force: true })
+})
+
+test('signs in through Claude Code without handling credentials', async () => {
+  const windows = process.platform === 'win32'
+  const claude = join(userData, windows ? 'fake-claude.cmd' : 'fake-claude')
+  const signedIn = join(userData, 'signed-in')
+  const status = windows
+    ? `@echo off\r\nif exist "%MNEMOSYNE_TEST_SIGNED_IN%" (echo {"loggedIn":true,"email":"hidden@example.com"}) else (echo {"loggedIn":false})\r\n`
+    : `#!/bin/sh\nif [ -f "$MNEMOSYNE_TEST_SIGNED_IN" ]; then\n  printf '%s\\n' '{"loggedIn":true,"email":"hidden@example.com"}'\nelse\n  printf '%s\\n' '{"loggedIn":false}'\nfi\n`
+  await writeFile(claude, status)
+  if (!windows) await chmod(claude, 0o755)
+
+  const app = await launch({
+    MNEMOSYNE_CLAUDE: claude,
+    MNEMOSYNE_TEST_SIGNED_IN: signedIn
+  })
+  const window = await app.firstWindow()
+  await expect(window.getByRole('heading', { name: 'Connect Claude Code' })).toBeVisible()
+
+  await app.evaluate((_electron, marker) => {
+    const childProcess = process.getBuiltinModule('node:child_process')
+    const { writeFileSync } = process.getBuiltinModule('node:fs') as typeof import('node:fs')
+    const { EventEmitter } = process.getBuiltinModule('node:events') as typeof import('node:events')
+    Object.defineProperty(childProcess, 'spawn', {
+      value: () => {
+        writeFileSync(marker, '')
+        const child = Object.assign(new EventEmitter(), { unref: () => {} })
+        process.nextTick(() => child.emit('spawn'))
+        return child
+      }
+    })
+  }, signedIn)
+
+  await window.getByRole('button', { name: 'Sign in to Claude Code' }).click()
+  await window.getByRole('button', { name: "I've signed in" }).click()
+  await expect(window.getByText('Claude Code is ready.')).toBeVisible()
+  await expect(window.getByRole('heading', { name: 'Connect Claude Code' })).toHaveCount(0)
+  await app.close()
 })
 
 test('opens the Mnemosyne window', async () => {

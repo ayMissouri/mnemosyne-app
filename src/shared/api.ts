@@ -1,8 +1,11 @@
+import type { ClaudeAuthStatus } from './claude'
 import type { LibraryRepo } from './library'
 import type { Settings, SettingsUpdate } from './settings'
 import type { SearchResult, TrackView } from './track-files'
 
 export const channels = {
+  getClaudeAuthStatus: 'claude:auth-status',
+  signInToClaude: 'claude:sign-in',
   getSettings: 'settings:get',
   updateSettings: 'settings:update',
   getLibrary: 'library:get',
@@ -15,6 +18,8 @@ export const channels = {
 } as const
 
 export interface MnemosyneApi {
+  getClaudeAuthStatus(): Promise<ClaudeAuthStatus>
+  signInToClaude(): Promise<void>
   getSettings(): Promise<Settings>
   updateSettings(update: SettingsUpdate): Promise<Settings>
   getLibrary(): Promise<LibraryRepo[]>

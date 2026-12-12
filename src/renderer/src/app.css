@@ -57,6 +57,40 @@ body {
 
 main {
   padding: 24px;
+  overflow-y: auto;
+}
+
+.onboarding {
+  max-width: 640px;
+  margin-bottom: 28px;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 10px;
+}
+
+.onboarding h2 {
+  margin-top: 0;
+}
+
+.onboarding-actions {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.onboarding-actions button {
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.onboarding-actions button:disabled {
+  cursor: wait;
+}
+
+.claude-status {
+  margin: 0 0 20px;
+  font-size: 0.85rem;
+  opacity: 0.65;
 }
 
 .track-screen {

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Track } from '../../shared/tracks'
+import { ClaudeOnboarding } from './ClaudeOnboarding'
 import { TrackScreen } from './TrackScreen'
 import { Sidebar } from './Sidebar'
 
@@ -10,6 +11,7 @@ export function App() {
     <div className="layout">
       <Sidebar selected={track} onSelect={setTrack} />
       <main>
+        <ClaudeOnboarding />
         {track ? (
           <TrackScreen key={track.path} track={track} />
         ) : (

@@ -3,6 +3,8 @@ import { channels, type MnemosyneApi } from '../shared/api'
 import type { LibraryRepo } from '../shared/library'
 
 const api: MnemosyneApi = {
+  getClaudeAuthStatus: () => ipcRenderer.invoke(channels.getClaudeAuthStatus),
+  signInToClaude: () => ipcRenderer.invoke(channels.signInToClaude),
   getSettings: () => ipcRenderer.invoke(channels.getSettings),
   updateSettings: (update) => ipcRenderer.invoke(channels.updateSettings, update),
   getLibrary: () => ipcRenderer.invoke(channels.getLibrary),

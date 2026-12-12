@@ -1,6 +1,7 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { z } from 'zod'
 import { channels } from '../shared/api'
+import { checkClaudeAuth, startClaudeSignIn } from './claude'
 import { isKnownTrack, loadLibrary } from './library'
 import { reposFile, settingsFile } from './paths'
 import { rememberRepo } from './repos'
@@ -18,6 +19,8 @@ async function knownTrack(input: unknown): Promise<string> {
 }
 
 export function registerIpcHandlers(): void {
+  ipcMain.handle(channels.getClaudeAuthStatus, checkClaudeAuth)
+  ipcMain.handle(channels.signInToClaude, startClaudeSignIn)
   ipcMain.handle(channels.getSettings, () => readSettings(settingsFile()))
   ipcMain.handle(channels.updateSettings, (_event, update: unknown) =>
     updateSettings(settingsFile(), update)
