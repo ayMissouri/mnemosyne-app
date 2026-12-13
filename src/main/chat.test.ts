@@ -1,0 +1,154 @@
+import type { SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import { describe, expect, it } from 'vitest'
+import type { ChatEvent } from '../shared/chat'
+import { chatEvents, chatOptions, createChat, type QueryFunction } from './chat'
+import { claudeExecutable } from './claude'
+
+function delta(text: string, parent: string | null = null): SDKMessage {
+  return {
+    type: 'stream_event',
+    parent_tool_use_id: parent,
+    event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }
+  } as SDKMessage
+}
+
+function result(text: string, isError = false): SDKMessage {
+  return { type: 'result', subtype: 'success', is_error: isError, result: text } as SDKMessage
+}
+
+function learnerText(message: SDKUserMessage): unknown {
+  return message.message.content
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+describe('chatEvents', () => {
+  it('turns streamed text into reply text', () => {
+    expect(chatEvents(delta('Hel'))).toEqual([{ type: 'text', text: 'Hel' }])
+  })
+
+  it('ignores text from subagents and other messages', () => {
+    expect(chatEvents(delta('inner', 'tool-1'))).toEqual([])
+    expect(chatEvents({ type: 'system', subtype: 'init' } as SDKMessage)).toEqual([])
+  })
+
+  it('ends the reply with its full text', () => {
+    expect(chatEvents(result('Hello'))).toEqual([{ type: 'reply-end', text: 'Hello' }])
+  })
+
+  it('reports failed replies', () => {
+    expect(chatEvents(result('Usage limit reached', true))).toEqual([
+      { type: 'error', message: 'Usage limit reached' }
+    ])
+    expect(chatEvents({ type: 'result', subtype: 'error_max_turns' } as SDKMessage)).toEqual([
+      { type: 'error', message: 'Claude stopped before finishing that reply.' }
+    ])
+  })
+})
+
+describe('chatOptions', () => {
+  it('streams text from the bundled Claude Code with no tools or local settings', () => {
+    expect(chatOptions('/data', new AbortController())).toMatchObject({
+      pathToClaudeCodeExecutable: claudeExecutable(),
+      cwd: '/data',
+      tools: [],
+      settingSources: [],
+      persistSession: false,
+      includePartialMessages: true
+    })
+  })
+})
+
+describe('createChat', () => {
+  function echoQuery(starts: { count: number }): QueryFunction {
+    return async function* ({ prompt }) {
+      starts.count++
+      for await (const message of prompt) {
+        const text = String(learnerText(message))
+        yield delta(text.toUpperCase())
+        yield result(text.toUpperCase())
+      }
+    }
+  }
+
+  it('keeps one conversation going across messages', async () => {
+    const events: ChatEvent[] = []
+    const starts = { count: 0 }
+    const chat = createChat((event) => events.push(event), '/data', echoQuery(starts))
+
+    chat.say('hi')
+    await settle()
+    chat.say('again')
+    await settle()
+
+    expect(starts.count).toBe(1)
+    expect(events).toEqual([
+      { type: 'text', text: 'HI' },
+      { type: 'reply-end', text: 'HI' },
+      { type: 'text', text: 'AGAIN' },
+      { type: 'reply-end', text: 'AGAIN' }
+    ])
+    chat.reset()
+  })
+
+  it('starts a new conversation after a reset', async () => {
+    const starts = { count: 0 }
+    const chat = createChat(() => {}, '/data', echoQuery(starts))
+
+    chat.say('one')
+    await settle()
+    chat.reset()
+    chat.say('two')
+    await settle()
+
+    expect(starts.count).toBe(2)
+    chat.reset()
+  })
+
+  it('reports a lost connection and starts again on the next message', async () => {
+    const events: ChatEvent[] = []
+    let starts = 0
+    const failing: QueryFunction = async function* ({ prompt }) {
+      starts++
+      for await (const message of prompt) {
+        if (starts === 1) throw new Error('crashed')
+        yield result(String(learnerText(message)))
+      }
+    }
+    const chat = createChat((event) => events.push(event), '/data', failing)
+
+    chat.say('first')
+    await settle()
+    chat.say('second')
+    await settle()
+
+    expect(events).toEqual([
+      {
+        type: 'error',
+        message: 'Lost the connection to Claude Code. Send your message again.'
+      },
+      { type: 'reply-end', text: 'second' }
+    ])
+    chat.reset()
+  })
+
+  it('says nothing when a reset stops a conversation', async () => {
+    const events: ChatEvent[] = []
+    const stuck: QueryFunction = async function* ({ options }) {
+      yield* []
+      await new Promise((_resolve, reject) =>
+        options?.abortController?.signal.addEventListener('abort', () =>
+          reject(new Error('aborted'))
+        )
+      )
+    }
+    const chat = createChat((event) => events.push(event), '/data', stuck)
+
+    chat.say('hello')
+    await settle()
+    chat.reset()
+    await settle()
+
+    expect(events).toEqual([])
+  })
+})

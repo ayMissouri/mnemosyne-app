@@ -1,6 +1,7 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, type WebContents } from 'electron'
 import { z } from 'zod'
 import { channels } from '../shared/api'
+import { createChat } from './chat'
 import { checkClaudeAuth, startClaudeSignIn } from './claude'
 import { isKnownTrack, loadLibrary } from './library'
 import { reposFile, settingsFile } from './paths'
@@ -19,8 +20,18 @@ async function knownTrack(input: unknown): Promise<string> {
 }
 
 export function registerIpcHandlers(): void {
+  let chatWindow: WebContents | undefined
+  const chat = createChat((event) => {
+    if (chatWindow && !chatWindow.isDestroyed()) chatWindow.send(channels.chatEvent, event)
+  }, app.getPath('userData'))
+
   ipcMain.handle(channels.getClaudeAuthStatus, checkClaudeAuth)
   ipcMain.handle(channels.signInToClaude, startClaudeSignIn)
+  ipcMain.handle(channels.sendChat, (event, text: unknown) => {
+    chatWindow = event.sender
+    chat.say(z.string().trim().min(1).max(10_000).parse(text))
+  })
+  ipcMain.handle(channels.resetChat, () => chat.reset())
   ipcMain.handle(channels.getSettings, () => readSettings(settingsFile()))
   ipcMain.handle(channels.updateSettings, (_event, update: unknown) =>
     updateSettings(settingsFile(), update)

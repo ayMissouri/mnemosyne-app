@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Track } from '../../shared/tracks'
+import { ChatPanel } from './ChatPanel'
 import { ClaudeOnboarding } from './ClaudeOnboarding'
 import { TrackScreen } from './TrackScreen'
 import { Sidebar } from './Sidebar'
@@ -21,6 +22,7 @@ export function App() {
           </>
         )}
       </main>
+      <ChatPanel />
     </div>
   )
 }

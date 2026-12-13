@@ -1,0 +1,120 @@
+import type { Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { ChatEvent } from '../shared/chat'
+import { claudeExecutable } from './claude'
+
+export type QueryFunction = (params: {
+  prompt: AsyncIterable<SDKUserMessage>
+  options?: Options
+}) => AsyncIterable<SDKMessage>
+
+type Session = { inbox: ReturnType<typeof inbox>; controller: AbortController }
+
+async function sdkQuery(): Promise<QueryFunction> {
+  const { query } = await import('@anthropic-ai/claude-agent-sdk')
+  return query
+}
+
+function inbox() {
+  const waiting: SDKUserMessage[] = []
+  let wake: (() => void) | undefined
+  let closed = false
+
+  return {
+    push(message: SDKUserMessage) {
+      waiting.push(message)
+      wake?.()
+    },
+    close() {
+      closed = true
+      wake?.()
+    },
+    async *messages(): AsyncGenerator<SDKUserMessage> {
+      while (true) {
+        const next = waiting.shift()
+        if (next) {
+          yield next
+          continue
+        }
+        if (closed) return
+        await new Promise<void>((resolve) => (wake = resolve))
+        wake = undefined
+      }
+    }
+  }
+}
+
+function learnerMessage(text: string): SDKUserMessage {
+  return { type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null }
+}
+
+export function chatOptions(cwd: string, abortController: AbortController): Options {
+  return {
+    pathToClaudeCodeExecutable: claudeExecutable(),
+    cwd,
+    abortController,
+    tools: [],
+    settingSources: [],
+    persistSession: false,
+    includePartialMessages: true
+  }
+}
+
+export function chatEvents(message: SDKMessage): ChatEvent[] {
+  if (message.type === 'stream_event') {
+    const { event } = message
+    if (message.parent_tool_use_id !== null || event.type !== 'content_block_delta') return []
+    return event.delta.type === 'text_delta' ? [{ type: 'text', text: event.delta.text }] : []
+  }
+
+  if (message.type === 'result') {
+    if (message.subtype !== 'success') {
+      return [{ type: 'error', message: 'Claude stopped before finishing that reply.' }]
+    }
+    return message.is_error
+      ? [{ type: 'error', message: message.result }]
+      : [{ type: 'reply-end', text: message.result }]
+  }
+
+  return []
+}
+
+export function createChat(send: (event: ChatEvent) => void, cwd: string, query?: QueryFunction) {
+  let current: Session | undefined
+
+  async function run(session: Session): Promise<void> {
+    try {
+      const start = query ?? (await sdkQuery())
+      const messages = start({
+        prompt: session.inbox.messages(),
+        options: chatOptions(cwd, session.controller)
+      })
+      for await (const message of messages) {
+        for (const event of chatEvents(message)) send(event)
+      }
+    } catch {
+      if (!session.controller.signal.aborted) {
+        send({
+          type: 'error',
+          message: 'Lost the connection to Claude Code. Send your message again.'
+        })
+      }
+    } finally {
+      if (current === session) current = undefined
+    }
+  }
+
+  return {
+    say(text: string): void {
+      if (!current) {
+        current = { inbox: inbox(), controller: new AbortController() }
+        void run(current)
+      }
+      current.inbox.push(learnerMessage(text))
+    },
+    reset(): void {
+      current?.controller.abort()
+      current?.inbox.close()
+      current = undefined
+    }
+  }
+}

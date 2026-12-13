@@ -8,7 +8,7 @@ body {
 
 .layout {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 260px 1fr 340px;
   height: 100vh;
 }
 
@@ -274,4 +274,70 @@ main {
   display: flex;
   justify-content: space-between;
   gap: 8px;
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+
+.chat-header h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.chat-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0 16px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.chat-line {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-line.learner {
+  align-self: flex-end;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.chat-line.claude {
+  align-self: flex-start;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.chat-error {
+  margin: 8px 16px 0;
+  font-size: 0.85rem;
+}
+
+.chat-form {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px 16px;
+}
+
+.chat-form textarea {
+  flex: 1;
+  min-height: 56px;
+  resize: vertical;
+  font: inherit;
 }

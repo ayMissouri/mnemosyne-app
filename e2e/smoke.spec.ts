@@ -334,3 +334,22 @@ test('picks up new tracks and records written while the app is open', async () =
   await expect(window.getByRole('button', { name: 'debugging' })).toBeVisible()
   await app.close()
 })
+
+test('keeps the chat message and shows an error when Claude Code fails', async () => {
+  const windows = process.platform === 'win32'
+  const claude = join(userData, windows ? 'broken-claude.cmd' : 'broken-claude')
+  await writeFile(claude, windows ? '@echo off\r\nexit /b 1\r\n' : '#!/bin/sh\nexit 1\n')
+  if (!windows) await chmod(claude, 0o755)
+
+  const app = await launch({ MNEMOSYNE_CLAUDE: claude })
+  const window = await app.firstWindow()
+  const chat = window.getByRole('complementary', { name: 'Chat' })
+
+  await chat.getByRole('textbox', { name: 'Message' }).fill('What is a closure?')
+  await chat.getByRole('textbox', { name: 'Message' }).press('Enter')
+
+  await expect(chat.getByText('What is a closure?')).toBeVisible()
+  await expect(chat.getByRole('alert')).toContainText('Lost the connection to Claude Code')
+  await expect(chat.getByRole('textbox', { name: 'Message' })).toHaveValue('')
+  await app.close()
+})
