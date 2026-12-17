@@ -3,14 +3,22 @@ import { dirname } from 'node:path'
 import type { ChatEvent } from '../shared/chat'
 import appNotes from './APP.md?raw'
 import { claudeExecutable } from './claude'
-import { writeBoundary } from './write-boundary'
+import { appTools, type Screens } from './app-tools'
+import type { CommandRules } from './bash-commands'
+import { boundaryHook, writeBoundary, type Boundary } from './write-boundary'
 
 export type QueryFunction = (params: {
   prompt: AsyncIterable<SDKUserMessage>
   options?: Options
 }) => AsyncIterable<SDKMessage>
 
-export type ChatSetup = { dataDirectory: string; plugin: string; profile: string }
+export type ChatSetup = {
+  dataDirectory: string
+  plugin: string
+  profile: string
+  commands: (repo: string) => CommandRules
+  screens: Screens
+}
 
 type Session = {
   repo?: string
@@ -57,11 +65,18 @@ function learnerMessage(text: string): SDKUserMessage {
 }
 
 export function chatOptions(
-  { dataDirectory, plugin, profile }: ChatSetup,
+  { dataDirectory, plugin, profile, commands, screens }: ChatSetup,
   repo: string | undefined,
   abortController: AbortController
 ): Options {
   const cwd = repo ?? dataDirectory
+  const boundary: Boundary = {
+    cwd,
+    repo,
+    profile,
+    plugin,
+    commands: repo ? commands(repo) : undefined
+  }
   return {
     pathToClaudeCodeExecutable: claudeExecutable(),
     cwd,
@@ -69,8 +84,10 @@ export function chatOptions(
     plugins: [{ type: 'local', path: plugin, skipMcpDiscovery: true }],
     skills: ['mnemosyne:mnemosyne'],
     systemPrompt: { type: 'preset', preset: 'claude_code', append: appNotes },
-    tools: ['Skill', 'Read', 'Grep', 'Glob', 'Write', 'Edit'],
-    canUseTool: writeBoundary({ cwd, repo, profile, plugin }),
+    tools: ['Skill', 'Read', 'Grep', 'Glob', 'Write', 'Edit', 'Bash'],
+    canUseTool: writeBoundary(boundary),
+    hooks: { PreToolUse: [boundaryHook(boundary)] },
+    mcpServers: { mnemosyne: appTools(repo, screens) },
     additionalDirectories: [plugin, dirname(profile)],
     settingSources: [],
     persistSession: false,

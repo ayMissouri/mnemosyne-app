@@ -1,8 +1,19 @@
-import type { CanUseTool, PermissionResult } from '@anthropic-ai/claude-agent-sdk'
+import type {
+  CanUseTool,
+  HookCallbackMatcher,
+  PermissionResult
+} from '@anthropic-ai/claude-agent-sdk'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { decideCommand, type CommandRules } from './bash-commands'
 import { isInside, samePath } from './repos'
 
-export type Boundary = { cwd: string; repo?: string; profile: string; plugin: string }
+export type Boundary = {
+  cwd: string
+  repo?: string
+  profile: string
+  plugin: string
+  commands?: CommandRules
+}
 
 const readers = new Set(['Read', 'Grep', 'Glob'])
 const writers = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
@@ -39,7 +50,9 @@ export function decide(
   toolName: string,
   input: Record<string, unknown>
 ): PermissionResult {
-  if (toolName === 'Skill') return { behavior: 'allow', updatedInput: input }
+  if (toolName === 'Skill' || toolName.startsWith('mcp__mnemosyne__')) {
+    return { behavior: 'allow', updatedInput: input }
+  }
 
   const paths = targetPaths(toolName, input, boundary.cwd)
   const within = (check: (boundary: Boundary, path: string) => boolean) =>
@@ -58,6 +71,34 @@ export function decide(
   return { behavior: 'deny', message: `${toolName} is not available in Mnemosyne.` }
 }
 
+export async function guard(
+  boundary: Boundary,
+  toolName: string,
+  input: Record<string, unknown>
+): Promise<PermissionResult> {
+  if (toolName === 'Bash') return decideCommand(input, boundary.commands)
+  return decide(boundary, toolName, input)
+}
+
 export function writeBoundary(boundary: Boundary): CanUseTool {
-  return async (toolName, input) => decide(boundary, toolName, input)
+  return (toolName, input) => guard(boundary, toolName, input)
+}
+
+export function boundaryHook(boundary: Boundary): HookCallbackMatcher {
+  return {
+    hooks: [
+      async (hookInput) => {
+        if (hookInput.hook_event_name !== 'PreToolUse') return {}
+        const input = (hookInput.tool_input ?? {}) as Record<string, unknown>
+        const result = await guard(boundary, hookInput.tool_name, input)
+        return {
+          hookSpecificOutput: {
+            hookEventName: 'PreToolUse',
+            permissionDecision: result.behavior,
+            ...(result.behavior === 'deny' && { permissionDecisionReason: result.message })
+          }
+        }
+      }
+    ]
+  }
 }

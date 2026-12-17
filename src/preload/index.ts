@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { channels, type MnemosyneApi } from '../shared/api'
 import type { ChatEvent } from '../shared/chat'
 import type { LibraryRepo } from '../shared/library'
+import type { Track } from '../shared/tracks'
 
 const api: MnemosyneApi = {
   getClaudeAuthStatus: () => ipcRenderer.invoke(channels.getClaudeAuthStatus),
@@ -12,6 +13,11 @@ const api: MnemosyneApi = {
     const handler = (_event: IpcRendererEvent, event: ChatEvent) => listener(event)
     ipcRenderer.on(channels.chatEvent, handler)
     return () => ipcRenderer.removeListener(channels.chatEvent, handler)
+  },
+  onShowResume: (listener) => {
+    const handler = (_event: IpcRendererEvent, track: Track) => listener(track)
+    ipcRenderer.on(channels.showResume, handler)
+    return () => ipcRenderer.removeListener(channels.showResume, handler)
   },
   getSettings: () => ipcRenderer.invoke(channels.getSettings),
   updateSettings: (update) => ipcRenderer.invoke(channels.updateSettings, update),

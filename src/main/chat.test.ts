@@ -23,7 +23,13 @@ function learnerText(message: SDKUserMessage): unknown {
 const setup = {
   dataDirectory: '/data',
   plugin: '/app/plugin',
-  profile: '/home/me/.mnemosyne/PROFILE.md'
+  profile: '/home/me/.mnemosyne/PROFILE.md',
+  commands: () => ({
+    isApproved: async () => false,
+    approve: async () => {},
+    ask: async () => 'no' as const
+  }),
+  screens: { showResume: async () => true }
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -59,13 +65,22 @@ describe('chatOptions', () => {
       cwd: '/data',
       plugins: [{ type: 'local', path: '/app/plugin', skipMcpDiscovery: true }],
       skills: ['mnemosyne:mnemosyne'],
-      tools: ['Skill', 'Read', 'Grep', 'Glob', 'Write', 'Edit'],
+      tools: ['Skill', 'Read', 'Grep', 'Glob', 'Write', 'Edit', 'Bash'],
       additionalDirectories: ['/app/plugin', '/home/me/.mnemosyne'],
       systemPrompt: { type: 'preset', preset: 'claude_code' },
       settingSources: [],
       persistSession: false,
       includePartialMessages: true
     })
+  })
+
+  it("works in the track's repo, guards every tool call and serves the app tools", () => {
+    const options = chatOptions(setup, '/work/shop', new AbortController())
+
+    expect(options.cwd).toBe('/work/shop')
+    expect(options.canUseTool).toBeTypeOf('function')
+    expect(options.hooks?.PreToolUse).toHaveLength(1)
+    expect(options.mcpServers?.['mnemosyne']).toMatchObject({ type: 'sdk' })
   })
 
   it("adds the app notes to Claude Code's own system prompt", () => {

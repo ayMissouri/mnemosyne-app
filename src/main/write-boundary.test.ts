@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { decide, type Boundary } from './write-boundary'
+import { boundaryHook, decide, guard, type Boundary } from './write-boundary'
 
 const repo = join('/work', 'shop')
 const boundary: Boundary = {
@@ -64,10 +64,55 @@ describe('writing', () => {
   })
 })
 
+describe('commands', () => {
+  it('runs read-only git and refuses other commands when there is no one to ask', async () => {
+    expect((await guard(boundary, 'Bash', { command: 'git log --oneline' })).behavior).toBe('allow')
+    expect((await guard(boundary, 'Bash', { command: 'rm -rf .' })).behavior).toBe('deny')
+  })
+})
+
+describe('boundaryHook', () => {
+  async function hookDecision(toolName: string, input: Record<string, unknown>) {
+    const learnerSaysNo = {
+      isApproved: async () => false,
+      approve: async () => {},
+      ask: async () => 'no' as const
+    }
+    const [hook] = boundaryHook({ ...boundary, commands: learnerSaysNo }).hooks
+    const output = await hook!(
+      {
+        hook_event_name: 'PreToolUse',
+        tool_name: toolName,
+        tool_input: input,
+        tool_use_id: 'tool-1',
+        session_id: 'session-1',
+        transcript_path: '',
+        cwd: repo
+      },
+      'tool-1',
+      { signal: new AbortController().signal }
+    )
+    return 'hookSpecificOutput' in output ? output.hookSpecificOutput : undefined
+  }
+
+  it('settles every tool call before Claude Code can approve it on its own', async () => {
+    expect(await hookDecision('Read', { file_path: join(repo, 'go.mod') })).toEqual({
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'allow'
+    })
+    expect(await hookDecision('Bash', { command: 'cat /etc/passwd' })).toEqual({
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'deny',
+      permissionDecisionReason: expect.stringContaining('learner')
+    })
+  })
+})
+
 describe('other tools', () => {
   it('allows the skill and refuses everything else', () => {
     expect(verdict('Skill', { skill: 'mnemosyne:mnemosyne' })).toBe('allow')
-    expect(verdict('Bash', { command: 'rm -rf .' })).toBe('deny')
+    expect(verdict('mcp__mnemosyne__update_resume', { track: 'go-testing' })).toBe('allow')
+    expect(verdict('mcp__github__create_issue', { title: 'x' })).toBe('deny')
     expect(verdict('WebFetch', { url: 'https://example.com' })).toBe('deny')
   })
 

@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, type WebContents } from 'electron'
 import { z } from 'zod'
 import { channels } from '../shared/api'
 import { createChat } from './chat'
+import { commandRules } from './command-prompt'
 import { checkClaudeAuth, startClaudeSignIn } from './claude'
 import { findKnownTrack, isKnownTrack, loadLibrary } from './library'
 import { pluginDirectory, profileFile, reposFile, settingsFile } from './paths'
@@ -32,7 +33,21 @@ export function registerIpcHandlers(): void {
     (event) => {
       if (chatWindow && !chatWindow.isDestroyed()) chatWindow.send(channels.chatEvent, event)
     },
-    { dataDirectory: app.getPath('userData'), plugin: pluginDirectory(), profile: profileFile() }
+    {
+      dataDirectory: app.getPath('userData'),
+      plugin: pluginDirectory(),
+      profile: profileFile(),
+      commands: (repo) => commandRules(repo, () => chatWindow),
+      screens: {
+        showResume: async (path) => {
+          const track = await findKnownTrack(reposFile(), path)
+          if (!track) return false
+          await broadcastChanges()
+          if (chatWindow && !chatWindow.isDestroyed()) chatWindow.send(channels.showResume, track)
+          return true
+        }
+      }
+    }
   )
 
   ipcMain.handle(channels.getClaudeAuthStatus, checkClaudeAuth)

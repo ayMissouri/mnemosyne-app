@@ -353,3 +353,33 @@ test('keeps the chat message and shows an error when Claude Code fails', async (
   await expect(chat.getByRole('textbox', { name: 'Message' })).toHaveValue('')
   await app.close()
 })
+
+test("brings a track's resume screen forward when Claude updates it", async () => {
+  const repo = join(userData, 'payments-service')
+  const track = join(repo, '.mnemosyne', 'go-testing')
+  await mkdir(join(track, 'lessons'), { recursive: true })
+  await writeFile(join(track, 'MISSION.md'), '# Mission: Go testing\n')
+  await writeFile(join(track, 'NOTES.md'), '## Next\nWrite the first table test.\n')
+  await writeFile(join(track, 'lessons', '0001-intro.html'), '<title>Intro</title><p>Hi</p>')
+
+  const app = await launch()
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+  }, repo)
+  const window = await app.firstWindow()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await window.getByRole('button', { name: 'go-testing' }).click()
+  await window.getByRole('tab', { name: 'Lessons' }).click()
+
+  await writeFile(join(track, 'NOTES.md'), '## Next\nRefactor the cart tests.\n')
+  await app.evaluate(
+    ({ BrowserWindow }, shown) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.send('screen:show-resume', shown)
+    },
+    { name: 'go-testing', path: track, repo }
+  )
+
+  await expect(window.getByRole('tab', { name: 'Resume' })).toHaveAttribute('aria-selected', 'true')
+  await expect(window.getByText('Refactor the cart tests.')).toBeVisible()
+  await app.close()
+})

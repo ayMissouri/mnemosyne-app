@@ -3,6 +3,7 @@ import type { ClaudeAuthStatus } from './claude'
 import type { LibraryRepo } from './library'
 import type { Settings, SettingsUpdate } from './settings'
 import type { SearchResult, TrackView } from './track-files'
+import type { Track } from './tracks'
 
 export const channels = {
   getClaudeAuthStatus: 'claude:auth-status',
@@ -10,6 +11,7 @@ export const channels = {
   sendChat: 'chat:send',
   resetChat: 'chat:reset',
   chatEvent: 'chat:event',
+  showResume: 'screen:show-resume',
   getSettings: 'settings:get',
   updateSettings: 'settings:update',
   getLibrary: 'library:get',
@@ -27,6 +29,7 @@ export interface MnemosyneApi {
   sendChat(text: string, track?: string): Promise<void>
   resetChat(): Promise<void>
   onChatEvent(listener: (event: ChatEvent) => void): () => void
+  onShowResume(listener: (track: Track) => void): () => void
   getSettings(): Promise<Settings>
   updateSettings(update: SettingsUpdate): Promise<Settings>
   getLibrary(): Promise<LibraryRepo[]>
