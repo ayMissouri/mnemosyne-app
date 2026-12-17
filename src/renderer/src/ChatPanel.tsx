@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import type { Track } from '../../shared/tracks'
 import { applyChatEvent, type ChatLine } from './chat-lines'
 
-export function ChatPanel() {
+export function ChatPanel({ track }: { track?: Track }) {
   const [lines, setLines] = useState<ChatLine[]>([])
   const [draft, setDraft] = useState('')
   const [waiting, setWaiting] = useState(false)
@@ -18,6 +19,8 @@ export function ChatPanel() {
     []
   )
 
+  useEffect(() => () => void window.mnemosyne.resetChat(), [])
+
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
   }, [lines])
@@ -32,7 +35,7 @@ export function ChatPanel() {
     setWaiting(true)
     setLines((current) => [...current, { from: 'learner', text }])
     try {
-      await window.mnemosyne.sendChat(text)
+      await window.mnemosyne.sendChat(text, track?.path)
     } catch {
       setError('Mnemosyne could not reach Claude Code. Try again.')
       setWaiting(false)

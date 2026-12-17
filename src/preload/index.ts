@@ -6,7 +6,7 @@ import type { LibraryRepo } from '../shared/library'
 const api: MnemosyneApi = {
   getClaudeAuthStatus: () => ipcRenderer.invoke(channels.getClaudeAuthStatus),
   signInToClaude: () => ipcRenderer.invoke(channels.signInToClaude),
-  sendChat: (text) => ipcRenderer.invoke(channels.sendChat, text),
+  sendChat: (text, track) => ipcRenderer.invoke(channels.sendChat, text, track),
   resetChat: () => ipcRenderer.invoke(channels.resetChat),
   onChatEvent: (listener) => {
     const handler = (_event: IpcRendererEvent, event: ChatEvent) => listener(event)

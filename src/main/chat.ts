@@ -1,15 +1,22 @@
 import type { Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import { dirname } from 'node:path'
 import type { ChatEvent } from '../shared/chat'
+import appNotes from './APP.md?raw'
 import { claudeExecutable } from './claude'
+import { writeBoundary } from './write-boundary'
 
 export type QueryFunction = (params: {
   prompt: AsyncIterable<SDKUserMessage>
   options?: Options
 }) => AsyncIterable<SDKMessage>
 
-export type ChatSetup = { cwd: string; plugin: string }
+export type ChatSetup = { dataDirectory: string; plugin: string; profile: string }
 
-type Session = { inbox: ReturnType<typeof inbox>; controller: AbortController }
+type Session = {
+  repo?: string
+  inbox: ReturnType<typeof inbox>
+  controller: AbortController
+}
 
 async function sdkQuery(): Promise<QueryFunction> {
   const { query } = await import('@anthropic-ai/claude-agent-sdk')
@@ -49,15 +56,22 @@ function learnerMessage(text: string): SDKUserMessage {
   return { type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null }
 }
 
-export function chatOptions({ cwd, plugin }: ChatSetup, abortController: AbortController): Options {
+export function chatOptions(
+  { dataDirectory, plugin, profile }: ChatSetup,
+  repo: string | undefined,
+  abortController: AbortController
+): Options {
+  const cwd = repo ?? dataDirectory
   return {
     pathToClaudeCodeExecutable: claudeExecutable(),
     cwd,
     abortController,
     plugins: [{ type: 'local', path: plugin, skipMcpDiscovery: true }],
     skills: ['mnemosyne:mnemosyne'],
-    tools: ['Skill', 'Read'],
-    additionalDirectories: [plugin],
+    systemPrompt: { type: 'preset', preset: 'claude_code', append: appNotes },
+    tools: ['Skill', 'Read', 'Grep', 'Glob', 'Write', 'Edit'],
+    canUseTool: writeBoundary({ cwd, repo, profile, plugin }),
+    additionalDirectories: [plugin, dirname(profile)],
     settingSources: [],
     persistSession: false,
     includePartialMessages: true
@@ -96,7 +110,7 @@ export function createChat(
       const start = query ?? (await sdkQuery())
       const messages = start({
         prompt: session.inbox.messages(),
-        options: chatOptions(setup, session.controller)
+        options: chatOptions(setup, session.repo, session.controller)
       })
       for await (const message of messages) {
         for (const event of chatEvents(message)) {
@@ -116,18 +130,20 @@ export function createChat(
     }
   }
 
-  return {
-    say(text: string): void {
-      if (!current) {
-        current = { inbox: inbox(), controller: new AbortController() }
-        void run(current)
-      }
-      current.inbox.push(learnerMessage(text))
-    },
-    reset(): void {
-      current?.controller.abort()
-      current?.inbox.close()
-      current = undefined
-    }
+  function reset(): void {
+    current?.controller.abort()
+    current?.inbox.close()
+    current = undefined
   }
+
+  function say(text: string, repo?: string): void {
+    if (current && current.repo !== repo) reset()
+    if (!current) {
+      current = { repo, inbox: inbox(), controller: new AbortController() }
+      void run(current)
+    }
+    current.inbox.push(learnerMessage(text))
+  }
+
+  return { say, reset }
 }

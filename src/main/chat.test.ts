@@ -20,7 +20,11 @@ function learnerText(message: SDKUserMessage): unknown {
   return message.message.content
 }
 
-const setup = { cwd: '/data', plugin: '/app/plugin' }
+const setup = {
+  dataDirectory: '/data',
+  plugin: '/app/plugin',
+  profile: '/home/me/.mnemosyne/PROFILE.md'
+}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -50,16 +54,25 @@ describe('chatEvents', () => {
 
 describe('chatOptions', () => {
   it('loads the pinned Mnemosyne skill into the bundled Claude Code', () => {
-    expect(chatOptions(setup, new AbortController())).toMatchObject({
+    expect(chatOptions(setup, undefined, new AbortController())).toMatchObject({
       pathToClaudeCodeExecutable: claudeExecutable(),
       cwd: '/data',
       plugins: [{ type: 'local', path: '/app/plugin', skipMcpDiscovery: true }],
       skills: ['mnemosyne:mnemosyne'],
-      tools: ['Skill', 'Read'],
-      additionalDirectories: ['/app/plugin'],
+      tools: ['Skill', 'Read', 'Grep', 'Glob', 'Write', 'Edit'],
+      additionalDirectories: ['/app/plugin', '/home/me/.mnemosyne'],
+      systemPrompt: { type: 'preset', preset: 'claude_code' },
       settingSources: [],
       persistSession: false,
       includePartialMessages: true
+    })
+  })
+
+  it("adds the app notes to Claude Code's own system prompt", () => {
+    const { systemPrompt } = chatOptions(setup, undefined, new AbortController())
+
+    expect(systemPrompt).toMatchObject({
+      append: expect.stringContaining('You are running inside Mnemosyne, a desktop app')
     })
   })
 })
@@ -104,6 +117,21 @@ describe('createChat', () => {
     await settle()
     chat.reset()
     chat.say('two')
+    await settle()
+
+    expect(starts.count).toBe(2)
+    chat.reset()
+  })
+
+  it('starts a new conversation when the learner moves to another repo', async () => {
+    const starts = { count: 0 }
+    const chat = createChat(() => {}, setup, echoQuery(starts))
+
+    chat.say('one', '/work/shop')
+    await settle()
+    chat.say('two', '/work/shop')
+    await settle()
+    chat.say('three', '/work/blog')
     await settle()
 
     expect(starts.count).toBe(2)

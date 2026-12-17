@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { isKnownTrack, loadLibrary } from './library'
+import { findKnownTrack, isKnownTrack, loadLibrary } from './library'
 import { rememberRepo } from './repos'
 
 let directory: string
@@ -57,4 +57,8 @@ it('knows only the tracks inside remembered repos', async () => {
   expect(await isKnownTrack(reposFile, track)).toBe(true)
   expect(await isKnownTrack(reposFile, join(directory, 'shop'))).toBe(false)
   expect(await isKnownTrack(reposFile, join(directory, 'elsewhere'))).toBe(false)
+  expect(await findKnownTrack(reposFile, track)).toMatchObject({
+    name: 'go-testing',
+    repo: join(directory, 'shop')
+  })
 })

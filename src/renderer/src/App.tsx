@@ -22,7 +22,7 @@ export function App() {
           </>
         )}
       </main>
-      <ChatPanel />
+      <ChatPanel key={track?.repo ?? ''} track={track} />
     </div>
   )
 }

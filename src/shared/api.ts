@@ -24,7 +24,7 @@ export const channels = {
 export interface MnemosyneApi {
   getClaudeAuthStatus(): Promise<ClaudeAuthStatus>
   signInToClaude(): Promise<void>
-  sendChat(text: string): Promise<void>
+  sendChat(text: string, track?: string): Promise<void>
   resetChat(): Promise<void>
   onChatEvent(listener: (event: ChatEvent) => void): () => void
   getSettings(): Promise<Settings>

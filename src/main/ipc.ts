@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { channels } from '../shared/api'
 import { createChat } from './chat'
 import { checkClaudeAuth, startClaudeSignIn } from './claude'
-import { isKnownTrack, loadLibrary } from './library'
-import { pluginDirectory, reposFile, settingsFile } from './paths'
+import { findKnownTrack, isKnownTrack, loadLibrary } from './library'
+import { pluginDirectory, profileFile, reposFile, settingsFile } from './paths'
 import { rememberRepo } from './repos'
 import { searchTrack } from './search'
 import { readSettings, updateSettings } from './settings'
@@ -12,6 +12,13 @@ import { broadcastChanges, refreshWatches } from './live-refresh'
 import { openInEditor } from './open-in-editor'
 import { allowTrack } from './track-content'
 import { readTrackFiles } from './track-files'
+
+async function trackRepo(input: unknown): Promise<string | undefined> {
+  if (input === undefined) return undefined
+  const track = await findKnownTrack(reposFile(), z.string().parse(input))
+  if (!track) throw new Error('That folder is not a known track')
+  return track.repo
+}
 
 async function knownTrack(input: unknown): Promise<string> {
   const path = z.string().parse(input)
@@ -25,14 +32,14 @@ export function registerIpcHandlers(): void {
     (event) => {
       if (chatWindow && !chatWindow.isDestroyed()) chatWindow.send(channels.chatEvent, event)
     },
-    { cwd: app.getPath('userData'), plugin: pluginDirectory() }
+    { dataDirectory: app.getPath('userData'), plugin: pluginDirectory(), profile: profileFile() }
   )
 
   ipcMain.handle(channels.getClaudeAuthStatus, checkClaudeAuth)
   ipcMain.handle(channels.signInToClaude, startClaudeSignIn)
-  ipcMain.handle(channels.sendChat, (event, text: unknown) => {
+  ipcMain.handle(channels.sendChat, async (event, text: unknown, track: unknown) => {
     chatWindow = event.sender
-    chat.say(z.string().trim().min(1).max(10_000).parse(text))
+    chat.say(z.string().trim().min(1).max(10_000).parse(text), await trackRepo(track))
   })
   ipcMain.handle(channels.resetChat, () => chat.reset())
   ipcMain.handle(channels.getSettings, () => readSettings(settingsFile()))

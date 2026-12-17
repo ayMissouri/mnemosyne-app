@@ -1,0 +1,77 @@
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { decide, type Boundary } from './write-boundary'
+
+const repo = join('/work', 'shop')
+const boundary: Boundary = {
+  cwd: repo,
+  repo,
+  profile: join('/home', 'ahmed', '.mnemosyne', 'PROFILE.md'),
+  plugin: join('/app', 'plugin')
+}
+
+function verdict(toolName: string, input: Record<string, unknown>, within = boundary) {
+  return decide(within, toolName, input).behavior
+}
+
+describe('reading', () => {
+  it('reads anywhere in the repo, the plugin and the profile folder', () => {
+    expect(verdict('Read', { file_path: join(repo, 'cart', 'cart.go') })).toBe('allow')
+    expect(verdict('Read', { file_path: 'cart/cart_test.go' })).toBe('allow')
+    expect(verdict('Read', { file_path: join('/app', 'plugin', 'skills', 'SKILL.md') })).toBe(
+      'allow'
+    )
+    expect(verdict('Grep', { pattern: 'func Test' })).toBe('allow')
+    expect(verdict('Glob', { pattern: '**/*.go', path: join(repo, 'cart') })).toBe('allow')
+  })
+
+  it('reads nothing outside them', () => {
+    expect(verdict('Read', { file_path: join('/home', 'ahmed', '.ssh', 'id_ed25519') })).toBe(
+      'deny'
+    )
+    expect(verdict('Read', { file_path: '../other/secrets.env' })).toBe('deny')
+    expect(verdict('Grep', { pattern: 'token', path: '/etc' })).toBe('deny')
+    expect(verdict('Glob', { pattern: '/etc/**/*.conf' })).toBe('deny')
+  })
+})
+
+describe('writing', () => {
+  it('writes in the .mnemosyne folder and the profile', () => {
+    const lesson = join(repo, '.mnemosyne', 'go-testing', 'lessons', '01-tables.html')
+    expect(verdict('Write', { file_path: lesson })).toBe('allow')
+    expect(verdict('Edit', { file_path: '.mnemosyne/go-testing/NOTES.md' })).toBe('allow')
+    expect(verdict('Write', { file_path: boundary.profile })).toBe('allow')
+  })
+
+  it("leaves the learner's code to the learner", () => {
+    const result = decide(boundary, 'Edit', { file_path: join(repo, 'cart', 'cart.go') })
+
+    expect(result).toEqual({ behavior: 'deny', message: expect.stringContaining('learner') })
+    expect(verdict('Write', { file_path: '.mnemosyne/../cart/cart.go' })).toBe('deny')
+    expect(verdict('Write', { file_path: join('/home', 'ahmed', '.mnemosyne', 'notes.md') })).toBe(
+      'deny'
+    )
+    expect(verdict('NotebookEdit', { notebook_path: join(repo, 'explore.ipynb') })).toBe('deny')
+  })
+
+  it('writes only the profile when the chat is not in a repo', () => {
+    const home: Boundary = { ...boundary, cwd: '/data', repo: undefined }
+
+    expect(verdict('Write', { file_path: boundary.profile }, home)).toBe('allow')
+    expect(
+      verdict('Write', { file_path: join('/data', '.mnemosyne', 'x', 'NOTES.md') }, home)
+    ).toBe('deny')
+  })
+})
+
+describe('other tools', () => {
+  it('allows the skill and refuses everything else', () => {
+    expect(verdict('Skill', { skill: 'mnemosyne:mnemosyne' })).toBe('allow')
+    expect(verdict('Bash', { command: 'rm -rf .' })).toBe('deny')
+    expect(verdict('WebFetch', { url: 'https://example.com' })).toBe('deny')
+  })
+
+  it('refuses paths that are not text', () => {
+    expect(verdict('Read', { file_path: 42 })).toBe('deny')
+  })
+})

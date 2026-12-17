@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 export function useTestDataDirectory(): void {
@@ -12,6 +13,10 @@ export function settingsFile(): string {
 
 export function pluginDirectory(): string {
   return app.isPackaged ? join(process.resourcesPath, 'plugin') : join(app.getAppPath(), 'plugin')
+}
+
+export function profileFile(): string {
+  return join(homedir(), '.mnemosyne', 'PROFILE.md')
 }
 
 export function reposFile(): string {
