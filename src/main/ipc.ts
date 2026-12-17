@@ -4,7 +4,7 @@ import { channels } from '../shared/api'
 import { createChat } from './chat'
 import { checkClaudeAuth, startClaudeSignIn } from './claude'
 import { isKnownTrack, loadLibrary } from './library'
-import { reposFile, settingsFile } from './paths'
+import { pluginDirectory, reposFile, settingsFile } from './paths'
 import { rememberRepo } from './repos'
 import { searchTrack } from './search'
 import { readSettings, updateSettings } from './settings'
@@ -21,9 +21,12 @@ async function knownTrack(input: unknown): Promise<string> {
 
 export function registerIpcHandlers(): void {
   let chatWindow: WebContents | undefined
-  const chat = createChat((event) => {
-    if (chatWindow && !chatWindow.isDestroyed()) chatWindow.send(channels.chatEvent, event)
-  }, app.getPath('userData'))
+  const chat = createChat(
+    (event) => {
+      if (chatWindow && !chatWindow.isDestroyed()) chatWindow.send(channels.chatEvent, event)
+    },
+    { cwd: app.getPath('userData'), plugin: pluginDirectory() }
+  )
 
   ipcMain.handle(channels.getClaudeAuthStatus, checkClaudeAuth)
   ipcMain.handle(channels.signInToClaude, startClaudeSignIn)

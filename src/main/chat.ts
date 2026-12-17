@@ -7,6 +7,8 @@ export type QueryFunction = (params: {
   options?: Options
 }) => AsyncIterable<SDKMessage>
 
+export type ChatSetup = { cwd: string; plugin: string }
+
 type Session = { inbox: ReturnType<typeof inbox>; controller: AbortController }
 
 async function sdkQuery(): Promise<QueryFunction> {
@@ -47,12 +49,15 @@ function learnerMessage(text: string): SDKUserMessage {
   return { type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null }
 }
 
-export function chatOptions(cwd: string, abortController: AbortController): Options {
+export function chatOptions({ cwd, plugin }: ChatSetup, abortController: AbortController): Options {
   return {
     pathToClaudeCodeExecutable: claudeExecutable(),
     cwd,
     abortController,
-    tools: [],
+    plugins: [{ type: 'local', path: plugin, skipMcpDiscovery: true }],
+    skills: ['mnemosyne:mnemosyne'],
+    tools: ['Skill', 'Read'],
+    additionalDirectories: [plugin],
     settingSources: [],
     persistSession: false,
     includePartialMessages: true
@@ -78,21 +83,29 @@ export function chatEvents(message: SDKMessage): ChatEvent[] {
   return []
 }
 
-export function createChat(send: (event: ChatEvent) => void, cwd: string, query?: QueryFunction) {
+export function createChat(
+  send: (event: ChatEvent) => void,
+  setup: ChatSetup,
+  query?: QueryFunction
+) {
   let current: Session | undefined
 
   async function run(session: Session): Promise<void> {
+    let lastEvent: ChatEvent | undefined
     try {
       const start = query ?? (await sdkQuery())
       const messages = start({
         prompt: session.inbox.messages(),
-        options: chatOptions(cwd, session.controller)
+        options: chatOptions(setup, session.controller)
       })
       for await (const message of messages) {
-        for (const event of chatEvents(message)) send(event)
+        for (const event of chatEvents(message)) {
+          lastEvent = event
+          send(event)
+        }
       }
     } catch {
-      if (!session.controller.signal.aborted) {
+      if (!session.controller.signal.aborted && lastEvent?.type !== 'error') {
         send({
           type: 'error',
           message: 'Lost the connection to Claude Code. Send your message again.'

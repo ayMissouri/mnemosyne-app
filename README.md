@@ -15,6 +15,21 @@ npm run dev
 
 `npm run build` bundles the app into `out/`, and `npm start` runs that build.
 
+## The Mnemosyne plugin
+
+The app ships a copy of the latest [Mnemosyne plugin](https://github.com/ayMissouri/Mnemosyne) release in `plugin/`, and every chat loads its skill. The release it holds is `mnemosynePlugin.version` in `package.json`.
+
+Release builds will run `npm run update-plugin` before packaging, so each release ships the newest plugin without a workflow of its own.
+
+To update it locally:
+
+```
+npm run update-plugin   # move to the latest plugin release
+npm run sync-plugin     # restore plugin/ to the release in package.json
+```
+
+Both need `git` on your `PATH`.
+
 ## Checks
 
 ```

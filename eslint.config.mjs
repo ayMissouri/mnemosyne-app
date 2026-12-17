@@ -6,11 +6,11 @@ import prettier from 'eslint-config-prettier'
 import globals from 'globals'
 
 export default defineConfig(
-  { ignores: ['out/', 'dist/'] },
+  { ignores: ['out/', 'dist/', 'plugin/'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
-    files: ['src/main/**/*.ts', 'e2e/**/*.ts', '*.config.{ts,mjs}'],
+    files: ['src/main/**/*.ts', 'e2e/**/*.ts', 'scripts/**/*.mjs', '*.config.{ts,mjs}'],
     languageOptions: { globals: globals.node }
   },
   {

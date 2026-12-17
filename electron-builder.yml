@@ -5,6 +5,9 @@ directories:
   output: release
 asarUnpack:
   - node_modules/@anthropic-ai/claude-agent-sdk-*/claude*
+extraResources:
+  - from: plugin
+    to: plugin
 files:
   - out/**
   - package.json

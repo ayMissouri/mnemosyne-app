@@ -10,6 +10,10 @@ export function settingsFile(): string {
   return join(app.getPath('userData'), 'settings.json')
 }
 
+export function pluginDirectory(): string {
+  return app.isPackaged ? join(process.resourcesPath, 'plugin') : join(app.getAppPath(), 'plugin')
+}
+
 export function reposFile(): string {
   return join(app.getPath('userData'), 'repos.json')
 }

@@ -20,6 +20,8 @@ function learnerText(message: SDKUserMessage): unknown {
   return message.message.content
 }
 
+const setup = { cwd: '/data', plugin: '/app/plugin' }
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('chatEvents', () => {
@@ -47,11 +49,14 @@ describe('chatEvents', () => {
 })
 
 describe('chatOptions', () => {
-  it('streams text from the bundled Claude Code with no tools or local settings', () => {
-    expect(chatOptions('/data', new AbortController())).toMatchObject({
+  it('loads the pinned Mnemosyne skill into the bundled Claude Code', () => {
+    expect(chatOptions(setup, new AbortController())).toMatchObject({
       pathToClaudeCodeExecutable: claudeExecutable(),
       cwd: '/data',
-      tools: [],
+      plugins: [{ type: 'local', path: '/app/plugin', skipMcpDiscovery: true }],
+      skills: ['mnemosyne:mnemosyne'],
+      tools: ['Skill', 'Read'],
+      additionalDirectories: ['/app/plugin'],
       settingSources: [],
       persistSession: false,
       includePartialMessages: true
@@ -74,7 +79,7 @@ describe('createChat', () => {
   it('keeps one conversation going across messages', async () => {
     const events: ChatEvent[] = []
     const starts = { count: 0 }
-    const chat = createChat((event) => events.push(event), '/data', echoQuery(starts))
+    const chat = createChat((event) => events.push(event), setup, echoQuery(starts))
 
     chat.say('hi')
     await settle()
@@ -93,7 +98,7 @@ describe('createChat', () => {
 
   it('starts a new conversation after a reset', async () => {
     const starts = { count: 0 }
-    const chat = createChat(() => {}, '/data', echoQuery(starts))
+    const chat = createChat(() => {}, setup, echoQuery(starts))
 
     chat.say('one')
     await settle()
@@ -115,7 +120,7 @@ describe('createChat', () => {
         yield result(String(learnerText(message)))
       }
     }
-    const chat = createChat((event) => events.push(event), '/data', failing)
+    const chat = createChat((event) => events.push(event), setup, failing)
 
     chat.say('first')
     await settle()
@@ -132,6 +137,23 @@ describe('createChat', () => {
     chat.reset()
   })
 
+  it('keeps the reason a reply failed when Claude Code then stops', async () => {
+    const events: ChatEvent[] = []
+    const refused: QueryFunction = async function* ({ prompt }) {
+      for await (const message of prompt) {
+        yield result(`Not logged in (${String(learnerText(message))})`, true)
+        throw new Error('Claude Code returned an error result')
+      }
+    }
+    const chat = createChat((event) => events.push(event), setup, refused)
+
+    chat.say('hi')
+    await settle()
+
+    expect(events).toEqual([{ type: 'error', message: 'Not logged in (hi)' }])
+    chat.reset()
+  })
+
   it('says nothing when a reset stops a conversation', async () => {
     const events: ChatEvent[] = []
     const stuck: QueryFunction = async function* ({ options }) {
@@ -142,7 +164,7 @@ describe('createChat', () => {
         )
       )
     }
-    const chat = createChat((event) => events.push(event), '/data', stuck)
+    const chat = createChat((event) => events.push(event), setup, stuck)
 
     chat.say('hello')
     await settle()
