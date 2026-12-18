@@ -27,6 +27,10 @@ export async function readRepos(file: string): Promise<Repo[]> {
   return parsed.success ? parsed.data.repos : []
 }
 
+export async function findKnownRepo(file: string, path: string): Promise<string | undefined> {
+  return (await readRepos(file)).find((repo) => samePath(repo.path, path))?.path
+}
+
 export async function rememberRepo(file: string, path: string, now = new Date()): Promise<Repo[]> {
   if (!(await stat(path)).isDirectory()) throw new Error(`${path} is not a folder`)
 

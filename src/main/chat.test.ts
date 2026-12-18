@@ -89,6 +89,11 @@ describe('chatOptions', () => {
     expect(systemPrompt).toMatchObject({
       append: expect.stringContaining('You are running inside Mnemosyne, a desktop app')
     })
+    expect(systemPrompt).toMatchObject({
+      append: expect.stringContaining(
+        'The learner profile on this computer is `/home/me/.mnemosyne/PROFILE.md`.'
+      )
+    })
   })
 })
 

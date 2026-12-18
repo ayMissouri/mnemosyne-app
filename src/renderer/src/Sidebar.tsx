@@ -5,16 +5,22 @@ import { SettingsPanel } from './SettingsPanel'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
-function folderName(path: string): string {
+export function folderName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).pop() ?? path
 }
 
 interface Selection {
   selected: Track | undefined
   onSelect: (track: Track) => void
+  onNewTrack: (repo: string) => void
 }
 
-function RepoGroup({ repo, selected, onSelect }: { repo: LibraryRepo } & Selection) {
+interface SidebarProps extends Selection {
+  showingProfile: boolean
+  onShowProfile: () => void
+}
+
+function RepoGroup({ repo, selected, onSelect, onNewTrack }: { repo: LibraryRepo } & Selection) {
   const name = folderName(repo.path)
 
   return (
@@ -40,11 +46,22 @@ function RepoGroup({ repo, selected, onSelect }: { repo: LibraryRepo } & Selecti
       ) : (
         repo.found && <p className="muted">No tracks yet</p>
       )}
+      {repo.found && (
+        <button className="new-track" onClick={() => onNewTrack(repo.path)}>
+          New track
+        </button>
+      )}
     </section>
   )
 }
 
-export function Sidebar({ selected, onSelect }: Selection) {
+export function Sidebar({
+  selected,
+  onSelect,
+  onNewTrack,
+  showingProfile,
+  onShowProfile
+}: SidebarProps) {
   const [library, setLibrary] = useState<LibraryRepo[]>([])
 
   useEffect(() => {
@@ -55,9 +72,18 @@ export function Sidebar({ selected, onSelect }: Selection) {
   return (
     <nav className="sidebar" aria-label="Tracks">
       {library.map((repo) => (
-        <RepoGroup key={repo.path} repo={repo} selected={selected} onSelect={onSelect} />
+        <RepoGroup
+          key={repo.path}
+          repo={repo}
+          selected={selected}
+          onSelect={onSelect}
+          onNewTrack={onNewTrack}
+        />
       ))}
       <button onClick={() => window.mnemosyne.openRepo()}>Open a repository</button>
+      <button aria-current={showingProfile ? 'page' : undefined} onClick={onShowProfile}>
+        Your profile
+      </button>
       <SettingsPanel />
     </nav>
   )

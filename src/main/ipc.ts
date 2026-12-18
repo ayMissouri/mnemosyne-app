@@ -2,11 +2,12 @@ import { app, BrowserWindow, dialog, ipcMain, type WebContents } from 'electron'
 import { z } from 'zod'
 import { channels } from '../shared/api'
 import { createChat } from './chat'
+import { readProfile } from './profile'
 import { commandRules } from './command-prompt'
 import { checkClaudeAuth, startClaudeSignIn } from './claude'
 import { findKnownTrack, isKnownTrack, loadLibrary } from './library'
 import { pluginDirectory, profileFile, reposFile, settingsFile } from './paths'
-import { rememberRepo } from './repos'
+import { findKnownRepo, rememberRepo } from './repos'
 import { searchTrack } from './search'
 import { readSettings, updateSettings } from './settings'
 import { broadcastChanges, refreshWatches } from './live-refresh'
@@ -14,11 +15,11 @@ import { openInEditor } from './open-in-editor'
 import { allowTrack } from './track-content'
 import { readTrackFiles } from './track-files'
 
-async function trackRepo(input: unknown): Promise<string | undefined> {
+async function knownRepo(input: unknown): Promise<string | undefined> {
   if (input === undefined) return undefined
-  const track = await findKnownTrack(reposFile(), z.string().parse(input))
-  if (!track) throw new Error('That folder is not a known track')
-  return track.repo
+  const repo = await findKnownRepo(reposFile(), z.string().parse(input))
+  if (!repo) throw new Error('That folder is not a known repository')
+  return repo
 }
 
 async function knownTrack(input: unknown): Promise<string> {
@@ -52,9 +53,9 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(channels.getClaudeAuthStatus, checkClaudeAuth)
   ipcMain.handle(channels.signInToClaude, startClaudeSignIn)
-  ipcMain.handle(channels.sendChat, async (event, text: unknown, track: unknown) => {
+  ipcMain.handle(channels.sendChat, async (event, text: unknown, repo: unknown) => {
     chatWindow = event.sender
-    chat.say(z.string().trim().min(1).max(10_000).parse(text), await trackRepo(track))
+    chat.say(z.string().trim().min(1).max(10_000).parse(text), await knownRepo(repo))
   })
   ipcMain.handle(channels.resetChat, () => chat.reset())
   ipcMain.handle(channels.answerQuestion, (_event, id: unknown, text: unknown) => {
@@ -85,6 +86,7 @@ export function registerIpcHandlers(): void {
     await broadcastChanges()
   })
 
+  ipcMain.handle(channels.getProfile, () => readProfile(profileFile()))
   ipcMain.handle(channels.getTrack, async (_event, input: unknown) => {
     const path = await knownTrack(input)
     return { ...(await readTrackFiles(path)), contentUrl: allowTrack(path) }

@@ -7,7 +7,7 @@ import type { Track } from '../shared/tracks'
 const api: MnemosyneApi = {
   getClaudeAuthStatus: () => ipcRenderer.invoke(channels.getClaudeAuthStatus),
   signInToClaude: () => ipcRenderer.invoke(channels.signInToClaude),
-  sendChat: (text, track) => ipcRenderer.invoke(channels.sendChat, text, track),
+  sendChat: (text, repo) => ipcRenderer.invoke(channels.sendChat, text, repo),
   resetChat: () => ipcRenderer.invoke(channels.resetChat),
   answerQuestion: (id, text) => ipcRenderer.invoke(channels.answerQuestion, id, text),
   onChatEvent: (listener) => {
@@ -35,6 +35,7 @@ const api: MnemosyneApi = {
   },
   openRepo: () => ipcRenderer.invoke(channels.openRepo),
   getTrack: (path) => ipcRenderer.invoke(channels.getTrack, path),
+  getProfile: () => ipcRenderer.invoke(channels.getProfile),
   searchTrack: (path, query) => ipcRenderer.invoke(channels.searchTrack, path, query),
   openInEditor: (path, line) => ipcRenderer.invoke(channels.openInEditor, path, line)
 }

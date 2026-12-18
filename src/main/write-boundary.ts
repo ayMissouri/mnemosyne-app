@@ -26,14 +26,25 @@ function globRoot(pattern: string): string {
   return firstWildcard === -1 ? pattern : dirname(pattern.slice(0, firstWildcard) + 'x')
 }
 
-function targetPaths(toolName: string, input: Record<string, unknown>, cwd: string): string[] {
+function fromHome(path: string, profile: string): string {
+  if (path !== '~' && !path.startsWith('~/') && !path.startsWith('~\\')) return path
+  return join(dirname(dirname(profile)), path.slice(1))
+}
+
+function targetPaths(
+  toolName: string,
+  input: Record<string, unknown>,
+  { cwd, profile }: Boundary
+): string[] {
   const named = input['file_path'] ?? input['notebook_path'] ?? input['path']
   const paths = [named === undefined ? cwd : named]
   const pattern = input['pattern']
   if (toolName === 'Glob' && typeof pattern === 'string' && isAbsolute(pattern)) {
     paths.push(globRoot(pattern))
   }
-  return paths.map((path) => (typeof path === 'string' ? resolve(cwd, path) : ''))
+  return paths.map((path) =>
+    typeof path === 'string' ? resolve(cwd, fromHome(path, profile)) : ''
+  )
 }
 
 export function canRead({ repo, plugin, profile }: Boundary, path: string): boolean {
@@ -42,7 +53,11 @@ export function canRead({ repo, plugin, profile }: Boundary, path: string): bool
 
 export function canWrite({ repo, profile }: Boundary, path: string): boolean {
   if (samePath(path, profile)) return true
-  return repo !== undefined && isInside(join(repo, '.mnemosyne'), path)
+  if (repo === undefined) return false
+  return (
+    isInside(join(repo, '.mnemosyne'), path) ||
+    samePath(path, join(repo, '.git', 'info', 'exclude'))
+  )
 }
 
 export function decide(
@@ -54,7 +69,7 @@ export function decide(
     return { behavior: 'allow', updatedInput: input }
   }
 
-  const paths = targetPaths(toolName, input, boundary.cwd)
+  const paths = targetPaths(toolName, input, boundary)
   const within = (check: (boundary: Boundary, path: string) => boolean) =>
     paths.every((path) => path !== '' && check(boundary, path))
 

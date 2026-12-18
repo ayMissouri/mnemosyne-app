@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import type { Track } from '../../shared/tracks'
 import { applyChatEvent, type ChatLine } from './chat-lines'
 
-export function ChatPanel({ track }: { track?: Track }) {
+export function startTrackMessage(learnerWants: string): string {
+  return `I want to start a new Mnemosyne track in this repo. What I want to learn: ${learnerWants}`
+}
+
+export function ChatPanel({ repo, startingTrack }: { repo?: string; startingTrack: boolean }) {
   const [lines, setLines] = useState<ChatLine[]>([])
   const [draft, setDraft] = useState('')
   const [waiting, setWaiting] = useState(false)
@@ -42,7 +45,8 @@ export function ChatPanel({ track }: { track?: Track }) {
         setQuestion(undefined)
         await window.mnemosyne.answerQuestion(question, text)
       } else {
-        await window.mnemosyne.sendChat(text, track?.path)
+        const message = startingTrack && lines.length === 0 ? startTrackMessage(text) : text
+        await window.mnemosyne.sendChat(message, repo)
       }
     } catch {
       setError('Mnemosyne could not reach Claude Code. Try again.')
@@ -74,7 +78,13 @@ export function ChatPanel({ track }: { track?: Track }) {
         </button>
       </header>
       <ol className="chat-lines" aria-label="Conversation">
-        {lines.length === 0 && <li className="muted">Ask anything about what you're learning.</li>}
+        {lines.length === 0 && (
+          <li className="muted">
+            {startingTrack
+              ? 'What do you want to learn? Describe it in your own words.'
+              : "Ask anything about what you're learning."}
+          </li>
+        )}
         {lines.map((line, index) => (
           <li key={index} className={`chat-line ${line.from}${line.question ? ' question' : ''}`}>
             {line.text}
@@ -93,7 +103,13 @@ export function ChatPanel({ track }: { track?: Track }) {
       <form className="chat-form" onSubmit={send}>
         <textarea
           aria-label="Message"
-          placeholder={question ? 'Answer Claude' : 'Message Claude'}
+          placeholder={
+            question
+              ? 'Answer Claude'
+              : startingTrack && lines.length === 0
+                ? 'What do you want to learn?'
+                : 'Message Claude'
+          }
           value={draft}
           maxLength={10_000}
           onChange={(event) => setDraft(event.target.value)}

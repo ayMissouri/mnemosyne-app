@@ -43,6 +43,19 @@ describe('writing', () => {
     expect(verdict('Write', { file_path: boundary.profile })).toBe('allow')
   })
 
+  it('understands profile paths written from the home folder', () => {
+    expect(verdict('Edit', { file_path: '~/.mnemosyne/PROFILE.md' })).toBe('allow')
+    expect(verdict('Read', { file_path: '~/.mnemosyne/PROFILE.md' })).toBe('allow')
+    expect(verdict('Write', { file_path: '~/.bashrc' })).toBe('deny')
+    expect(verdict('Read', { file_path: '~/.ssh/id_ed25519' })).toBe('deny')
+  })
+
+  it("keeps the tracks out of the repo's history through its local exclude file", () => {
+    expect(verdict('Edit', { file_path: join(repo, '.git', 'info', 'exclude') })).toBe('allow')
+    expect(verdict('Edit', { file_path: join(repo, '.git', 'config') })).toBe('deny')
+    expect(verdict('Edit', { file_path: join(repo, '.gitignore') })).toBe('deny')
+  })
+
   it("leaves the learner's code to the learner", () => {
     const result = decide(boundary, 'Edit', { file_path: join(repo, 'cart', 'cart.go') })
 

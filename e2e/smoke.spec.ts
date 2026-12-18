@@ -414,3 +414,61 @@ test("shows Claude's question and sends the learner's answer back", async () => 
     .toEqual([{ id: 'question-1', text: 'A payments service' }])
   await app.close()
 })
+
+test('starts a new track from the sidebar through the chat', async () => {
+  const repo = join(userData, 'payments-service')
+  await mkdir(repo, { recursive: true })
+
+  const app = await launch()
+  await app.evaluate(({ dialog, ipcMain }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+    const sent: unknown[] = []
+    ipcMain.removeHandler('chat:send')
+    ipcMain.handle('chat:send', (_event, text, chatRepo) => void sent.push({ text, chatRepo }))
+    Object.assign(globalThis, { sent })
+  }, repo)
+  const window = await app.firstWindow()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await window.getByRole('button', { name: 'New track' }).click()
+
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText(
+    'New track in payments-service'
+  )
+  const box = window.getByRole('textbox', { name: 'Message' })
+  await expect(box).toHaveAttribute('placeholder', 'What do you want to learn?')
+  await box.fill('Testing in Go')
+  await box.press('Enter')
+
+  await expect(window.getByText('Testing in Go', { exact: true })).toBeVisible()
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as unknown as { sent: unknown[] }).sent))
+    .toEqual([
+      {
+        text: 'I want to start a new Mnemosyne track in this repo. What I want to learn: Testing in Go',
+        chatRepo: repo
+      }
+    ])
+  await app.close()
+})
+
+test('shows the shared profile that every track uses', async () => {
+  const home = join(userData, 'home')
+  const app = await launch({ HOME: home, USERPROFILE: home })
+  const window = await app.firstWindow()
+
+  await window.getByRole('button', { name: 'Your profile' }).click()
+  await expect(
+    window.getByText("No profile yet. Claude writes it during your first track's interview.")
+  ).toBeVisible()
+
+  await mkdir(join(home, '.mnemosyne'), { recursive: true })
+  await writeFile(
+    join(home, '.mnemosyne', 'PROFILE.md'),
+    '# Profile\n\nDeveloper: on\n\n## Background\n- Role: junior developer\n'
+  )
+  await window.evaluate("window.dispatchEvent(new Event('focus'))")
+
+  await expect(window.getByRole('heading', { name: 'Background' })).toBeVisible()
+  await expect(window.getByText('- Role: junior developer')).toBeVisible()
+  await app.close()
+})

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { isInside, readRepos, rememberRepo, samePath } from './repos'
+import { findKnownRepo, isInside, readRepos, rememberRepo, samePath } from './repos'
 
 let directory: string
 let file: string
@@ -89,5 +89,14 @@ describe('rememberRepo', () => {
     await expect(rememberRepo(file, notes)).rejects.toThrow('is not a folder')
     await expect(rememberRepo(file, join(directory, 'missing'))).rejects.toThrow()
     expect(await readRepos(file)).toEqual([])
+  })
+})
+
+describe('findKnownRepo', () => {
+  it('finds a remembered repo however its path is spelled, and nothing else', async () => {
+    await rememberRepo(file, shop)
+
+    expect(await findKnownRepo(file, join(shop, '.'))).toBe(shop)
+    expect(await findKnownRepo(file, blog)).toBeUndefined()
   })
 })

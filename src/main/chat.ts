@@ -85,7 +85,11 @@ export function chatOptions(
     abortController,
     plugins: [{ type: 'local', path: plugin, skipMcpDiscovery: true }],
     skills: ['mnemosyne:mnemosyne'],
-    systemPrompt: { type: 'preset', preset: 'claude_code', append: appNotes },
+    systemPrompt: {
+      type: 'preset',
+      preset: 'claude_code',
+      append: `${appNotes}- The learner profile on this computer is \`${profile}\`.\n`
+    },
     tools: ['Skill', 'Read', 'Grep', 'Glob', 'Write', 'Edit', 'Bash'],
     canUseTool: writeBoundary(boundary),
     hooks: { PreToolUse: [boundaryHook(boundary)] },
