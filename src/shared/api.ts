@@ -10,6 +10,7 @@ export const channels = {
   signInToClaude: 'claude:sign-in',
   sendChat: 'chat:send',
   resetChat: 'chat:reset',
+  answerQuestion: 'chat:answer',
   chatEvent: 'chat:event',
   showResume: 'screen:show-resume',
   getSettings: 'settings:get',
@@ -28,6 +29,7 @@ export interface MnemosyneApi {
   signInToClaude(): Promise<void>
   sendChat(text: string, track?: string): Promise<void>
   resetChat(): Promise<void>
+  answerQuestion(id: string, text: string): Promise<void>
   onChatEvent(listener: (event: ChatEvent) => void): () => void
   onShowResume(listener: (track: Track) => void): () => void
   getSettings(): Promise<Settings>

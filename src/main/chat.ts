@@ -3,8 +3,9 @@ import { dirname } from 'node:path'
 import type { ChatEvent } from '../shared/chat'
 import appNotes from './APP.md?raw'
 import { claudeExecutable } from './claude'
-import { appTools, type Screens } from './app-tools'
+import { appTools, type AskLearner, type Screens } from './app-tools'
 import type { CommandRules } from './bash-commands'
+import { learnerQuestions } from './learner-questions'
 import { boundaryHook, writeBoundary, type Boundary } from './write-boundary'
 
 export type QueryFunction = (params: {
@@ -67,7 +68,8 @@ function learnerMessage(text: string): SDKUserMessage {
 export function chatOptions(
   { dataDirectory, plugin, profile, commands, screens }: ChatSetup,
   repo: string | undefined,
-  abortController: AbortController
+  abortController: AbortController,
+  ask: AskLearner = async () => undefined
 ): Options {
   const cwd = repo ?? dataDirectory
   const boundary: Boundary = {
@@ -87,7 +89,7 @@ export function chatOptions(
     tools: ['Skill', 'Read', 'Grep', 'Glob', 'Write', 'Edit', 'Bash'],
     canUseTool: writeBoundary(boundary),
     hooks: { PreToolUse: [boundaryHook(boundary)] },
-    mcpServers: { mnemosyne: appTools(repo, screens) },
+    mcpServers: { mnemosyne: appTools(repo, screens, ask) },
     additionalDirectories: [plugin, dirname(profile)],
     settingSources: [],
     persistSession: false,
@@ -120,6 +122,7 @@ export function createChat(
   query?: QueryFunction
 ) {
   let current: Session | undefined
+  const questions = learnerQuestions(send)
 
   async function run(session: Session): Promise<void> {
     let lastEvent: ChatEvent | undefined
@@ -127,7 +130,7 @@ export function createChat(
       const start = query ?? (await sdkQuery())
       const messages = start({
         prompt: session.inbox.messages(),
-        options: chatOptions(setup, session.repo, session.controller)
+        options: chatOptions(setup, session.repo, session.controller, (text) => questions.ask(text))
       })
       for await (const message of messages) {
         for (const event of chatEvents(message)) {
@@ -143,11 +146,15 @@ export function createChat(
         })
       }
     } finally {
-      if (current === session) current = undefined
+      if (current === session) {
+        current = undefined
+        questions.cancelAll()
+      }
     }
   }
 
   function reset(): void {
+    questions.cancelAll()
     current?.controller.abort()
     current?.inbox.close()
     current = undefined
@@ -162,5 +169,5 @@ export function createChat(
     current.inbox.push(learnerMessage(text))
   }
 
-  return { say, reset }
+  return { say, reset, answer: questions.answer }
 }

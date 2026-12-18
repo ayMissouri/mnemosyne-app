@@ -4,6 +4,8 @@ import { z } from 'zod'
 
 export type Screens = { showResume(track: string): Promise<boolean> }
 
+export type AskLearner = (question: string) => Promise<string | undefined>
+
 const trackName = /^(?!\.{1,2}$)[\w.-]+$/
 
 function reply(text: string, isError = false) {
@@ -25,7 +27,14 @@ export async function updateResume(repo: string | undefined, track: string, scre
   return reply(`The resume screen for ${track} is up to date and in front of the learner.`)
 }
 
-export function appTools(repo: string | undefined, screens: Screens) {
+export async function askLearner(question: string, ask: AskLearner) {
+  const answer = await ask(question)
+  return answer === undefined
+    ? reply('The conversation ended before the learner answered.', true)
+    : reply(answer)
+}
+
+export function appTools(repo: string | undefined, screens: Screens, ask: AskLearner) {
   return createSdkMcpServer({
     name: 'mnemosyne',
     version: '1.0.0',
@@ -37,6 +46,12 @@ export function appTools(repo: string | undefined, screens: Screens) {
           track: z.string().describe('The track folder name inside .mnemosyne, such as go-testing')
         },
         ({ track }) => updateResume(repo, track, screens)
+      ),
+      tool(
+        'ask_learner',
+        'Ask the learner a free-text question in the chat and wait for their answer. Use it whenever you need an answer before going on, such as interview questions, instead of ending your reply with a question.',
+        { question: z.string().describe('The question, as the learner should read it') },
+        ({ question }) => askLearner(question, ask)
       )
     ]
   })

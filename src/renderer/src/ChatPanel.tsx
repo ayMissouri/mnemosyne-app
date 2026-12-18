@@ -7,6 +7,7 @@ export function ChatPanel({ track }: { track?: Track }) {
   const [draft, setDraft] = useState('')
   const [waiting, setWaiting] = useState(false)
   const [error, setError] = useState<string>()
+  const [question, setQuestion] = useState<string>()
   const end = useRef<HTMLLIElement>(null)
 
   useEffect(
@@ -14,6 +15,8 @@ export function ChatPanel({ track }: { track?: Track }) {
       window.mnemosyne.onChatEvent((event) => {
         setLines((current) => applyChatEvent(current, event))
         if (event.type === 'error') setError(event.message)
+        if (event.type === 'question') setQuestion(event.id)
+        if (event.type === 'error' || event.type === 'reply-end') setQuestion(undefined)
         if (event.type !== 'text') setWaiting(false)
       }),
     []
@@ -35,7 +38,12 @@ export function ChatPanel({ track }: { track?: Track }) {
     setWaiting(true)
     setLines((current) => [...current, { from: 'learner', text }])
     try {
-      await window.mnemosyne.sendChat(text, track?.path)
+      if (question) {
+        setQuestion(undefined)
+        await window.mnemosyne.answerQuestion(question, text)
+      } else {
+        await window.mnemosyne.sendChat(text, track?.path)
+      }
     } catch {
       setError('Mnemosyne could not reach Claude Code. Try again.')
       setWaiting(false)
@@ -53,6 +61,7 @@ export function ChatPanel({ track }: { track?: Track }) {
     await window.mnemosyne.resetChat()
     setLines([])
     setError(undefined)
+    setQuestion(undefined)
     setWaiting(false)
   }
 
@@ -67,7 +76,7 @@ export function ChatPanel({ track }: { track?: Track }) {
       <ol className="chat-lines" aria-label="Conversation">
         {lines.length === 0 && <li className="muted">Ask anything about what you're learning.</li>}
         {lines.map((line, index) => (
-          <li key={index} className={`chat-line ${line.from}`}>
+          <li key={index} className={`chat-line ${line.from}${line.question ? ' question' : ''}`}>
             {line.text}
           </li>
         ))}
@@ -84,7 +93,7 @@ export function ChatPanel({ track }: { track?: Track }) {
       <form className="chat-form" onSubmit={send}>
         <textarea
           aria-label="Message"
-          placeholder="Message Claude"
+          placeholder={question ? 'Answer Claude' : 'Message Claude'}
           value={draft}
           maxLength={10_000}
           onChange={(event) => setDraft(event.target.value)}

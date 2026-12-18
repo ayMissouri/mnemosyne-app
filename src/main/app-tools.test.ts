@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { appTools, updateResume } from './app-tools'
+import { appTools, askLearner, updateResume } from './app-tools'
 
 function screens(known: string[]) {
   const shown: string[] = []
@@ -45,8 +45,23 @@ describe('updateResume', () => {
   })
 })
 
+describe('askLearner', () => {
+  it("returns the learner's answer to Claude", async () => {
+    const result = await askLearner('What do you want to build?', async () => 'A shop')
+    expect(result).toEqual({ content: [{ type: 'text', text: 'A shop' }] })
+  })
+
+  it('tells Claude when the learner never answered', async () => {
+    const result = await askLearner('Still there?', async () => undefined)
+    expect(result.isError).toBe(true)
+  })
+})
+
 describe('appTools', () => {
   it('serves the tools from inside the app', () => {
-    expect(appTools(repo, screens([]))).toMatchObject({ type: 'sdk', name: 'mnemosyne' })
+    expect(appTools(repo, screens([]), async () => '')).toMatchObject({
+      type: 'sdk',
+      name: 'mnemosyne'
+    })
   })
 })

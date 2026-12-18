@@ -197,6 +197,11 @@ describe('createChat', () => {
     chat.reset()
   })
 
+  it('turns down answers to questions nobody asked', () => {
+    const chat = createChat(() => {}, setup, echoQuery({ count: 0 }))
+    expect(chat.answer('question-1', 'hello')).toBe(false)
+  })
+
   it('says nothing when a reset stops a conversation', async () => {
     const events: ChatEvent[] = []
     const stuck: QueryFunction = async function* ({ options }) {

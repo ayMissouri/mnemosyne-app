@@ -383,3 +383,34 @@ test("brings a track's resume screen forward when Claude updates it", async () =
   await expect(window.getByText('Refactor the cart tests.')).toBeVisible()
   await app.close()
 })
+
+test("shows Claude's question and sends the learner's answer back", async () => {
+  const app = await launch()
+  const window = await app.firstWindow()
+  const chat = window.getByRole('complementary', { name: 'Chat' })
+  await expect(chat.getByRole('textbox', { name: 'Message' })).toBeVisible()
+
+  await app.evaluate(({ BrowserWindow, ipcMain }) => {
+    const answers: unknown[] = []
+    ipcMain.removeHandler('chat:answer')
+    ipcMain.handle('chat:answer', (_event, id, text) => void answers.push({ id, text }))
+    Object.assign(globalThis, { answers })
+    BrowserWindow.getAllWindows()[0]?.webContents.send('chat:event', {
+      type: 'question',
+      id: 'question-1',
+      text: 'What do you want to build?'
+    })
+  })
+
+  await expect(chat.getByText('What do you want to build?')).toBeVisible()
+  const box = chat.getByRole('textbox', { name: 'Message' })
+  await expect(box).toHaveAttribute('placeholder', 'Answer Claude')
+  await box.fill('A payments service')
+  await box.press('Enter')
+
+  await expect(chat.getByText('A payments service')).toBeVisible()
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as unknown as { answers: unknown[] }).answers))
+    .toEqual([{ id: 'question-1', text: 'A payments service' }])
+  await app.close()
+})

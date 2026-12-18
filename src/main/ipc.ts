@@ -57,6 +57,13 @@ export function registerIpcHandlers(): void {
     chat.say(z.string().trim().min(1).max(10_000).parse(text), await trackRepo(track))
   })
   ipcMain.handle(channels.resetChat, () => chat.reset())
+  ipcMain.handle(channels.answerQuestion, (_event, id: unknown, text: unknown) => {
+    const answered = chat.answer(
+      z.string().parse(id),
+      z.string().trim().min(1).max(10_000).parse(text)
+    )
+    if (!answered) throw new Error('Claude is no longer waiting for that answer')
+  })
   ipcMain.handle(channels.getSettings, () => readSettings(settingsFile()))
   ipcMain.handle(channels.updateSettings, (_event, update: unknown) =>
     updateSettings(settingsFile(), update)
