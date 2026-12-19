@@ -1,19 +1,22 @@
-import type { ChatEvent } from './chat'
+import type { ChatEvent, HistoryLine } from './chat'
 import type { Profile } from './profile'
 import type { ClaudeAuthStatus } from './claude'
 import type { LibraryRepo } from './library'
 import type { Settings, SettingsUpdate } from './settings'
 import type { SearchResult, TrackView } from './track-files'
-import type { Track } from './tracks'
+import type { ShownTrack } from './tracks'
 
 export const channels = {
   getClaudeAuthStatus: 'claude:auth-status',
   signInToClaude: 'claude:sign-in',
   sendChat: 'chat:send',
   resetChat: 'chat:reset',
+  closeChat: 'chat:close',
+  stopChat: 'chat:stop',
+  chatHistory: 'chat:history',
   answerQuestion: 'chat:answer',
   chatEvent: 'chat:event',
-  showResume: 'screen:show-resume',
+  showTrack: 'screen:show-track',
   getSettings: 'settings:get',
   updateSettings: 'settings:update',
   getLibrary: 'library:get',
@@ -30,10 +33,13 @@ export interface MnemosyneApi {
   getClaudeAuthStatus(): Promise<ClaudeAuthStatus>
   signInToClaude(): Promise<void>
   sendChat(text: string, repo?: string): Promise<void>
-  resetChat(): Promise<void>
+  resetChat(repo?: string): Promise<void>
+  closeChat(): Promise<void>
+  stopChat(): Promise<void>
+  chatHistory(repo: string): Promise<HistoryLine[]>
   answerQuestion(id: string, text: string): Promise<void>
   onChatEvent(listener: (event: ChatEvent) => void): () => void
-  onShowResume(listener: (track: Track) => void): () => void
+  onShowTrack(listener: (shown: ShownTrack) => void): () => void
   getSettings(): Promise<Settings>
   updateSettings(update: SettingsUpdate): Promise<Settings>
   getLibrary(): Promise<LibraryRepo[]>

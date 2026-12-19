@@ -9,12 +9,12 @@ import { SearchResults } from './SearchResults'
 const tabs = ['Resume', 'Lessons', 'Reference', 'Learning records'] as const
 type Tab = (typeof tabs)[number]
 
-export function TrackScreen({ track }: { track: Track }) {
+export function TrackScreen({ track, lesson }: { track: Track; lesson?: string }) {
   const [files, setFiles] = useState<TrackView>()
   const [error, setError] = useState<string>()
   const [version, setVersion] = useState(0)
-  const [tab, setTab] = useState<Tab>('Resume')
-  const [openLesson, setOpenLesson] = useState<string>()
+  const [tab, setTab] = useState<Tab>(lesson ? 'Lessons' : 'Resume')
+  const [openLesson, setOpenLesson] = useState(lesson)
   const [openReference, setOpenReference] = useState<string>()
   const [openRecord, setOpenRecord] = useState<number>()
   const [query, setQuery] = useState('')

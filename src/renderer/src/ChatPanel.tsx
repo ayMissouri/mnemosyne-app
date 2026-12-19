@@ -25,7 +25,18 @@ export function ChatPanel({ repo, startingTrack }: { repo?: string; startingTrac
     []
   )
 
-  useEffect(() => () => void window.mnemosyne.resetChat(), [])
+  useEffect(() => () => void window.mnemosyne.closeChat(), [])
+
+  useEffect(() => {
+    if (!repo) return
+    let current = true
+    window.mnemosyne.chatHistory(repo).then((saved) => {
+      if (current) setLines((shown) => (shown.length > 0 ? shown : saved))
+    })
+    return () => {
+      current = false
+    }
+  }, [repo])
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
@@ -62,7 +73,7 @@ export function ChatPanel({ repo, startingTrack }: { repo?: string; startingTrac
   }
 
   const startOver = async () => {
-    await window.mnemosyne.resetChat()
+    await window.mnemosyne.resetChat(repo)
     setLines([])
     setError(undefined)
     setQuestion(undefined)
@@ -115,7 +126,13 @@ export function ChatPanel({ repo, startingTrack }: { repo?: string; startingTrac
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={sendOnEnter}
         />
-        <button disabled={waiting || !draft.trim()}>Send</button>
+        {waiting && !question ? (
+          <button type="button" onClick={() => void window.mnemosyne.stopChat()}>
+            Stop
+          </button>
+        ) : (
+          <button disabled={!draft.trim()}>Send</button>
+        )}
       </form>
     </aside>
   )

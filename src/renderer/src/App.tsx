@@ -10,12 +10,14 @@ export function App() {
   const [track, setTrack] = useState<Track>()
   const [newTrackRepo, setNewTrackRepo] = useState<string>()
   const [showingProfile, setShowingProfile] = useState(false)
-  const [resumeShown, setResumeShown] = useState(0)
+  const [shownCount, setShownCount] = useState(0)
+  const [shownLesson, setShownLesson] = useState<string>()
 
   const show = (view: { track?: Track; newTrackRepo?: string; profile?: boolean }) => {
     setTrack(view.track)
     setNewTrackRepo(view.newTrackRepo)
     setShowingProfile(view.profile ?? false)
+    setShownLesson(undefined)
   }
 
   const openTrack = (opened: Track) => show({ track: opened })
@@ -23,11 +25,12 @@ export function App() {
 
   useEffect(
     () =>
-      window.mnemosyne.onShowResume((shown) => {
-        setTrack(shown)
+      window.mnemosyne.onShowTrack((shown) => {
+        setTrack(shown.track)
         setNewTrackRepo(undefined)
         setShowingProfile(false)
-        setResumeShown((count) => count + 1)
+        setShownLesson(shown.lesson)
+        setShownCount((count) => count + 1)
       }),
     []
   )
@@ -48,7 +51,7 @@ export function App() {
         {showingProfile ? (
           <ProfileScreen />
         ) : track ? (
-          <TrackScreen key={`${track.path}#${resumeShown}`} track={track} />
+          <TrackScreen key={`${track.path}#${shownCount}`} track={track} lesson={shownLesson} />
         ) : newTrackRepo ? (
           <>
             <h1>New track in {folderName(newTrackRepo)}</h1>

@@ -4,3 +4,8 @@ export interface Track {
   repo: string
   layout: 'folder' | 'flat'
 }
+
+export interface ShownTrack {
+  track: Track
+  lesson?: string
+}

@@ -1,15 +1,16 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { appTools, askLearner, updateResume } from './app-tools'
+import { appTools, askLearner, showLesson, updateResume } from './app-tools'
 
-function screens(known: string[]) {
-  const shown: string[] = []
+function screens(known: string[], lessons: string[] = []) {
+  const shown: { track: string; lesson?: string }[] = []
   return {
     shown,
-    showResume: async (track: string) => {
-      if (!known.includes(track)) return false
-      shown.push(track)
-      return true
+    showTrack: async (track: string, lesson?: string) => {
+      if (!known.includes(track)) return 'no-track' as const
+      if (lesson !== undefined && !lessons.includes(lesson)) return 'no-lesson' as const
+      shown.push(lesson === undefined ? { track } : { track, lesson })
+      return 'shown' as const
     }
   }
 }
@@ -22,7 +23,7 @@ describe('updateResume', () => {
     const app = screens([track])
     const result = await updateResume(repo, 'go-testing', app)
 
-    expect(app.shown).toEqual([track])
+    expect(app.shown).toEqual([{ track }])
     expect(result.isError).toBeUndefined()
     expect(result.content[0]?.text).toContain('in front of the learner')
   })
@@ -42,6 +43,36 @@ describe('updateResume', () => {
 
   it('needs an open track', async () => {
     expect((await updateResume(undefined, 'go-testing', screens([track]))).isError).toBe(true)
+  })
+})
+
+describe('showLesson', () => {
+  it('opens the lesson in the viewer', async () => {
+    const app = screens([track], ['0003-closures.html'])
+    const result = await showLesson(repo, 'go-testing', '0003-closures.html', app)
+
+    expect(app.shown).toEqual([{ track, lesson: '0003-closures.html' }])
+    expect(result.isError).toBeUndefined()
+  })
+
+  it('reports a missing track or lesson', async () => {
+    const app = screens([track], ['0003-closures.html'])
+    const noTrack = await showLesson(repo, 'rust', '0003-closures.html', app)
+    const noLesson = await showLesson(repo, 'go-testing', '0009-maps.html', app)
+
+    expect(noTrack.content[0]?.text).toContain('no track called rust')
+    expect(noLesson.content[0]?.text).toContain('no lesson called 0009-maps.html')
+  })
+
+  it('only takes a lesson file name', async () => {
+    const app = screens([track], ['0003-closures.html'])
+    for (const lesson of ['../MISSION.md', '../../x.html', 'notes.md', '.html', 'a/b.html']) {
+      expect((await showLesson(repo, 'go-testing', lesson, app)).isError).toBe(true)
+    }
+    expect((await showLesson(undefined, 'go-testing', '0003-closures.html', app)).isError).toBe(
+      true
+    )
+    expect(app.shown).toEqual([])
   })
 })
 

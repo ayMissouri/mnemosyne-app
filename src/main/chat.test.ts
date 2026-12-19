@@ -29,7 +29,17 @@ const setup = {
     approve: async () => {},
     ask: async () => 'no' as const
   }),
-  screens: { showResume: async () => true }
+  screens: { showTrack: async () => 'shown' as const },
+  sessions: memorySessions()
+}
+
+function memorySessions(saved: Record<string, string> = {}) {
+  return {
+    saved,
+    load: async (repo: string) => saved[repo],
+    save: async (repo: string, sessionId: string) => void (saved[repo] = sessionId),
+    forget: async (repo: string) => void delete saved[repo]
+  }
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -225,5 +235,128 @@ describe('createChat', () => {
     await settle()
 
     expect(events).toEqual([])
+  })
+
+  describe('across restarts', () => {
+    const init = (sessionId: string) =>
+      ({ type: 'system', subtype: 'init', session_id: sessionId }) as SDKMessage
+
+    it('resumes the conversation saved for the repo and keeps the new id', async () => {
+      const sessions = memorySessions({ '/work/shop': 'session-1' })
+      let resumed: string | undefined
+      const resuming: QueryFunction = async function* ({ prompt, options }) {
+        resumed = options?.resume
+        for await (const message of prompt) {
+          void message
+          yield init('session-2')
+          yield result('Welcome back')
+        }
+      }
+      const chat = createChat(() => {}, { ...setup, sessions }, resuming)
+
+      chat.say('hi', '/work/shop')
+      await settle()
+
+      expect(resumed).toBe('session-1')
+      expect(sessions.saved).toEqual({ '/work/shop': 'session-2' })
+      chat.close()
+    })
+
+    it('keeps nothing for a chat outside a repo', async () => {
+      const sessions = memorySessions()
+      let persisted: boolean | undefined
+      const home: QueryFunction = async function* ({ prompt, options }) {
+        persisted = options?.persistSession
+        for await (const message of prompt) {
+          void message
+          yield init('session-1')
+        }
+      }
+      const chat = createChat(() => {}, { ...setup, sessions }, home)
+
+      chat.say('hi')
+      await settle()
+
+      expect(persisted).toBe(false)
+      expect(sessions.saved).toEqual({})
+      chat.close()
+    })
+
+    it('forgets the conversation on New chat', async () => {
+      const sessions = memorySessions({ '/work/shop': 'session-1' })
+      const chat = createChat(() => {}, { ...setup, sessions }, echoQuery({ count: 0 }))
+
+      await chat.reset('/work/shop')
+
+      expect(sessions.saved).toEqual({})
+    })
+
+    it('starts fresh next time when a saved conversation cannot be resumed', async () => {
+      const sessions = memorySessions({ '/work/shop': 'gone' })
+      const missing: QueryFunction = async function* () {
+        yield* []
+        throw new Error('No conversation found with session ID: gone')
+      }
+      const chat = createChat(() => {}, { ...setup, sessions }, missing)
+
+      chat.say('hi', '/work/shop')
+      await settle()
+
+      expect(sessions.saved).toEqual({})
+    })
+
+    it('rebuilds the chat from the saved conversation', async () => {
+      const sessions = memorySessions({ '/work/shop': 'session-1' })
+      const chat = createChat(
+        () => {},
+        { ...setup, sessions },
+        echoQuery({ count: 0 }),
+        async () => [
+          {
+            type: 'user',
+            uuid: 'u1',
+            session_id: 'session-1',
+            message: { role: 'user', content: 'hi' },
+            parent_tool_use_id: null,
+            parent_agent_id: null
+          }
+        ]
+      )
+
+      expect(await chat.history('/work/shop')).toEqual([{ from: 'learner', text: 'hi' }])
+      expect(await chat.history('/work/blog')).toEqual([])
+    })
+  })
+
+  it('stops a reply without ending the conversation', async () => {
+    const events: ChatEvent[] = []
+    let interrupted = false
+    const stoppable: QueryFunction = async function* ({ prompt }) {
+      for await (const message of prompt) {
+        void message
+        yield delta('Long answ')
+        while (!interrupted) await settle()
+        yield { type: 'result', subtype: 'error_during_execution' } as SDKMessage
+      }
+    }
+    const withInterrupt: QueryFunction = (params) =>
+      Object.assign(stoppable(params), {
+        interrupt: async () => {
+          interrupted = true
+        }
+      })
+    const chat = createChat((event) => events.push(event), setup, withInterrupt)
+
+    chat.say('explain everything')
+    await settle()
+    await chat.stop()
+    await settle()
+    await settle()
+
+    expect(events).toEqual([
+      { type: 'text', text: 'Long answ' },
+      { type: 'reply-end', text: '' }
+    ])
+    chat.close()
   })
 })

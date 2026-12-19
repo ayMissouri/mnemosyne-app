@@ -374,9 +374,9 @@ test("brings a track's resume screen forward when Claude updates it", async () =
   await writeFile(join(track, 'NOTES.md'), '## Next\nRefactor the cart tests.\n')
   await app.evaluate(
     ({ BrowserWindow }, shown) => {
-      BrowserWindow.getAllWindows()[0]?.webContents.send('screen:show-resume', shown)
+      BrowserWindow.getAllWindows()[0]?.webContents.send('screen:show-track', shown)
     },
-    { name: 'go-testing', path: track, repo }
+    { track: { name: 'go-testing', path: track, repo } }
   )
 
   await expect(window.getByRole('tab', { name: 'Resume' })).toHaveAttribute('aria-selected', 'true')
@@ -470,5 +470,79 @@ test('shows the shared profile that every track uses', async () => {
 
   await expect(window.getByRole('heading', { name: 'Background' })).toBeVisible()
   await expect(window.getByText('- Role: junior developer')).toBeVisible()
+  await app.close()
+})
+
+test('opens a lesson in the viewer when Claude shows it', async () => {
+  const repo = join(userData, 'payments-service')
+  const track = join(repo, '.mnemosyne', 'go-testing')
+  await mkdir(join(track, 'lessons'), { recursive: true })
+  await writeFile(join(track, 'MISSION.md'), '# Mission: Go testing\n')
+  await writeFile(join(track, 'lessons', '0001-intro.html'), '<title>Intro</title><h1>Intro</h1>')
+  await writeFile(
+    join(track, 'lessons', '0002-tables.html'),
+    '<title>Tables</title><h1>Tables</h1>'
+  )
+
+  const app = await launch()
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+  }, repo)
+  const window = await app.firstWindow()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await expect(window.getByRole('button', { name: 'go-testing' })).toBeVisible()
+
+  await app.evaluate(
+    ({ BrowserWindow }, shown) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.send('screen:show-track', shown)
+    },
+    { track: { name: 'go-testing', path: track, repo }, lesson: '0001-intro.html' }
+  )
+
+  await expect(window.getByRole('tab', { name: 'Lessons' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+  await expect(
+    window.frameLocator('iframe[title="Intro"]').getByRole('heading', { name: 'Intro' })
+  ).toBeVisible()
+  await app.close()
+})
+
+test("picks up the repo's saved conversation and can stop a reply", async () => {
+  const repo = join(userData, 'payments-service')
+  const track = join(repo, '.mnemosyne', 'go-testing')
+  await mkdir(track, { recursive: true })
+  await writeFile(join(track, 'MISSION.md'), '# Mission: Go testing\n')
+
+  const app = await launch()
+  await app.evaluate(({ dialog, ipcMain }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+    const calls: string[] = []
+    ipcMain.removeHandler('chat:history')
+    ipcMain.handle('chat:history', () => [
+      { from: 'learner', text: 'What is a table test?' },
+      { from: 'claude', text: 'A list of cases run through one test body.' }
+    ])
+    ipcMain.removeHandler('chat:send')
+    ipcMain.handle('chat:send', () => void calls.push('send'))
+    ipcMain.removeHandler('chat:stop')
+    ipcMain.handle('chat:stop', () => void calls.push('stop'))
+    Object.assign(globalThis, { calls })
+  }, repo)
+  const window = await app.firstWindow()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await window.getByRole('button', { name: 'go-testing' }).click()
+
+  const chat = window.getByRole('complementary', { name: 'Chat' })
+  await expect(chat.getByText('A list of cases run through one test body.')).toBeVisible()
+
+  await chat.getByRole('textbox', { name: 'Message' }).fill('Show me one')
+  await chat.getByRole('textbox', { name: 'Message' }).press('Enter')
+  await chat.getByRole('button', { name: 'Stop' }).click()
+
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as unknown as { calls: string[] }).calls))
+    .toEqual(['send', 'stop'])
   await app.close()
 })

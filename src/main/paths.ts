@@ -23,6 +23,10 @@ export function commandsFile(): string {
   return join(app.getPath('userData'), 'commands.json')
 }
 
+export function chatSessionsFile(): string {
+  return join(app.getPath('userData'), 'chat-sessions.json')
+}
+
 export function reposFile(): string {
   return join(app.getPath('userData'), 'repos.json')
 }

@@ -2,23 +2,26 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { channels, type MnemosyneApi } from '../shared/api'
 import type { ChatEvent } from '../shared/chat'
 import type { LibraryRepo } from '../shared/library'
-import type { Track } from '../shared/tracks'
+import type { ShownTrack } from '../shared/tracks'
 
 const api: MnemosyneApi = {
   getClaudeAuthStatus: () => ipcRenderer.invoke(channels.getClaudeAuthStatus),
   signInToClaude: () => ipcRenderer.invoke(channels.signInToClaude),
   sendChat: (text, repo) => ipcRenderer.invoke(channels.sendChat, text, repo),
-  resetChat: () => ipcRenderer.invoke(channels.resetChat),
+  resetChat: (repo) => ipcRenderer.invoke(channels.resetChat, repo),
+  closeChat: () => ipcRenderer.invoke(channels.closeChat),
+  stopChat: () => ipcRenderer.invoke(channels.stopChat),
+  chatHistory: (repo) => ipcRenderer.invoke(channels.chatHistory, repo),
   answerQuestion: (id, text) => ipcRenderer.invoke(channels.answerQuestion, id, text),
   onChatEvent: (listener) => {
     const handler = (_event: IpcRendererEvent, event: ChatEvent) => listener(event)
     ipcRenderer.on(channels.chatEvent, handler)
     return () => ipcRenderer.removeListener(channels.chatEvent, handler)
   },
-  onShowResume: (listener) => {
-    const handler = (_event: IpcRendererEvent, track: Track) => listener(track)
-    ipcRenderer.on(channels.showResume, handler)
-    return () => ipcRenderer.removeListener(channels.showResume, handler)
+  onShowTrack: (listener) => {
+    const handler = (_event: IpcRendererEvent, shown: ShownTrack) => listener(shown)
+    ipcRenderer.on(channels.showTrack, handler)
+    return () => ipcRenderer.removeListener(channels.showTrack, handler)
   },
   getSettings: () => ipcRenderer.invoke(channels.getSettings),
   updateSettings: (update) => ipcRenderer.invoke(channels.updateSettings, update),

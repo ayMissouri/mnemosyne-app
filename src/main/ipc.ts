@@ -1,12 +1,15 @@
 import { app, BrowserWindow, dialog, ipcMain, type WebContents } from 'electron'
+import { stat } from 'node:fs/promises'
+import { join } from 'node:path'
 import { z } from 'zod'
 import { channels } from '../shared/api'
 import { createChat } from './chat'
+import { chatSessions } from './chat-sessions'
 import { readProfile } from './profile'
 import { commandRules } from './command-prompt'
 import { checkClaudeAuth, startClaudeSignIn } from './claude'
 import { findKnownTrack, isKnownTrack, loadLibrary } from './library'
-import { pluginDirectory, profileFile, reposFile, settingsFile } from './paths'
+import { chatSessionsFile, pluginDirectory, profileFile, reposFile, settingsFile } from './paths'
 import { findKnownRepo, rememberRepo } from './repos'
 import { searchTrack } from './search'
 import { readSettings, updateSettings } from './settings'
@@ -14,6 +17,10 @@ import { broadcastChanges, refreshWatches } from './live-refresh'
 import { openInEditor } from './open-in-editor'
 import { allowTrack } from './track-content'
 import { readTrackFiles } from './track-files'
+
+async function isFile(path: string): Promise<boolean> {
+  return (await stat(path).catch(() => undefined))?.isFile() ?? false
+}
 
 async function knownRepo(input: unknown): Promise<string | undefined> {
   if (input === undefined) return undefined
@@ -39,13 +46,19 @@ export function registerIpcHandlers(): void {
       plugin: pluginDirectory(),
       profile: profileFile(),
       commands: (repo) => commandRules(repo, () => chatWindow),
+      sessions: chatSessions(chatSessionsFile()),
       screens: {
-        showResume: async (path) => {
+        showTrack: async (path, lesson) => {
           const track = await findKnownTrack(reposFile(), path)
-          if (!track) return false
+          if (!track) return 'no-track'
+          if (lesson !== undefined && !(await isFile(join(track.path, 'lessons', lesson)))) {
+            return 'no-lesson'
+          }
           await broadcastChanges()
-          if (chatWindow && !chatWindow.isDestroyed()) chatWindow.send(channels.showResume, track)
-          return true
+          if (chatWindow && !chatWindow.isDestroyed()) {
+            chatWindow.send(channels.showTrack, { track, lesson })
+          }
+          return 'shown'
         }
       }
     }
@@ -57,7 +70,15 @@ export function registerIpcHandlers(): void {
     chatWindow = event.sender
     chat.say(z.string().trim().min(1).max(10_000).parse(text), await knownRepo(repo))
   })
-  ipcMain.handle(channels.resetChat, () => chat.reset())
+  ipcMain.handle(channels.resetChat, async (_event, repo: unknown) =>
+    chat.reset(await knownRepo(repo))
+  )
+  ipcMain.handle(channels.closeChat, () => chat.close())
+  ipcMain.handle(channels.stopChat, () => chat.stop())
+  ipcMain.handle(channels.chatHistory, async (_event, repo: unknown) => {
+    const known = await knownRepo(repo)
+    return known ? chat.history(known) : []
+  })
   ipcMain.handle(channels.answerQuestion, (_event, id: unknown, text: unknown) => {
     const answered = chat.answer(
       z.string().parse(id),
