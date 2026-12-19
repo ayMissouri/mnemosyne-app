@@ -9,12 +9,12 @@ const api: MnemosyneApi = {
   signInToClaude: () => ipcRenderer.invoke(channels.signInToClaude),
   sendChat: (text, repo) => ipcRenderer.invoke(channels.sendChat, text, repo),
   resetChat: (repo) => ipcRenderer.invoke(channels.resetChat, repo),
-  closeChat: () => ipcRenderer.invoke(channels.closeChat),
   stopChat: () => ipcRenderer.invoke(channels.stopChat),
   chatHistory: (repo) => ipcRenderer.invoke(channels.chatHistory, repo),
   answerQuestion: (id, text) => ipcRenderer.invoke(channels.answerQuestion, id, text),
   onChatEvent: (listener) => {
-    const handler = (_event: IpcRendererEvent, event: ChatEvent) => listener(event)
+    const handler = (_event: IpcRendererEvent, sent: { event: ChatEvent; repo?: string }) =>
+      listener(sent.event, sent.repo)
     ipcRenderer.on(channels.chatEvent, handler)
     return () => ipcRenderer.removeListener(channels.chatEvent, handler)
   },

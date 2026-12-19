@@ -351,3 +351,17 @@ main {
   margin-top: 4px;
   font-size: 0.85rem;
 }
+
+.chat-usage {
+  margin: -4px 16px 8px;
+  font-size: 0.75rem;
+}
+
+.chat-error p {
+  margin: 0 0 6px;
+}
+
+.working {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+}

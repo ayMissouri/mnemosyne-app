@@ -12,6 +12,7 @@ export function App() {
   const [showingProfile, setShowingProfile] = useState(false)
   const [shownCount, setShownCount] = useState(0)
   const [shownLesson, setShownLesson] = useState<string>()
+  const [workingRepo, setWorkingRepo] = useState<string>()
 
   const show = (view: { track?: Track; newTrackRepo?: string; profile?: boolean }) => {
     setTrack(view.track)
@@ -35,6 +36,15 @@ export function App() {
     []
   )
 
+  useEffect(
+    () =>
+      window.mnemosyne.onChatEvent((event, from) => {
+        if (event.type !== 'busy') return
+        setWorkingRepo((working) => (event.busy ? from : working === from ? undefined : working))
+      }),
+    []
+  )
+
   const repo = track?.repo ?? newTrackRepo
 
   return (
@@ -45,6 +55,7 @@ export function App() {
         onNewTrack={startTrack}
         showingProfile={showingProfile}
         onShowProfile={() => show({ profile: true })}
+        workingRepo={workingRepo}
       />
       <main>
         <ClaudeOnboarding />

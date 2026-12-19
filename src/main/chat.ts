@@ -1,11 +1,18 @@
 import type { Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { dirname } from 'node:path'
-import type { ChatEvent } from '../shared/chat'
+import type { ChatEvent, ChatHistory, ChatProblem, SendResult, SessionUsage } from '../shared/chat'
 import appNotes from './APP.md?raw'
 import { claudeExecutable } from './claude'
 import { appTools, type AskLearner, type Screens } from './app-tools'
 import type { CommandRules } from './bash-commands'
 import { historyLines } from './chat-history'
+import {
+  chatError,
+  problemFromAssistantError,
+  problemFromText,
+  problemFromThrown,
+  toMilliseconds
+} from './chat-problems'
 import type { ChatSessions } from './chat-sessions'
 import { learnerQuestions } from './learner-questions'
 import { boundaryHook, writeBoundary, type Boundary } from './write-boundary'
@@ -32,6 +39,8 @@ type Session = {
   controller: AbortController
   query?: Conversation
   stopping?: boolean
+  busy?: boolean
+  idle?: ReturnType<typeof setTimeout>
 }
 
 async function sdkQuery(): Promise<QueryFunction> {
@@ -110,7 +119,30 @@ export function chatOptions(
   }
 }
 
-export function chatEvents(message: SDKMessage): ChatEvent[] {
+export function sessionUsage(message: SDKMessage): SessionUsage | undefined {
+  if (message.type !== 'result' || !message.usage) return undefined
+  const { usage, total_cost_usd: costUsd } = message
+  const inputTokens =
+    usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens
+  const outputTokens = usage.output_tokens
+  if (inputTokens + outputTokens === 0) return undefined
+  return { inputTokens, outputTokens, costUsd }
+}
+
+export type TurnProblem = { problem?: ChatProblem; resetsAt?: number }
+
+export function noteProblem(message: SDKMessage, seen: TurnProblem): void {
+  if (message.type === 'assistant' && message.error) {
+    seen.problem ??= problemFromAssistantError(message.error)
+  }
+  if (message.type === 'rate_limit_event' && message.rate_limit_info.status === 'rejected') {
+    seen.problem = 'usage-limit'
+    const { resetsAt } = message.rate_limit_info
+    if (resetsAt !== undefined) seen.resetsAt = toMilliseconds(resetsAt)
+  }
+}
+
+export function chatEvents(message: SDKMessage, seen: TurnProblem = {}): ChatEvent[] {
   if (message.type === 'stream_event') {
     const { event } = message
     if (message.parent_tool_use_id !== null || event.type !== 'content_block_delta') return []
@@ -118,12 +150,10 @@ export function chatEvents(message: SDKMessage): ChatEvent[] {
   }
 
   if (message.type === 'result') {
-    if (message.subtype !== 'success') {
-      return [{ type: 'error', message: 'Claude stopped before finishing that reply.' }]
-    }
-    return message.is_error
-      ? [{ type: 'error', message: message.result }]
-      : [{ type: 'reply-end', text: message.result }]
+    if (message.subtype !== 'success') return [chatError(seen.problem ?? 'stopped')]
+    if (!message.is_error) return [{ type: 'reply-end', text: message.result }]
+    const problem = seen.problem ?? problemFromText(message.result) ?? 'other'
+    return [chatError(problem, message.result, seen.resetsAt)]
   }
 
   return []
@@ -135,18 +165,35 @@ async function sdkHistory(sessionId: string, repo: string) {
 }
 
 export function createChat(
-  send: (event: ChatEvent) => void,
+  send: (event: ChatEvent, repo?: string) => void,
   setup: ChatSetup,
   query?: QueryFunction,
-  readHistory: typeof sdkHistory = sdkHistory
+  readHistory: typeof sdkHistory = sdkHistory,
+  idleMs = 10 * 60_000
 ) {
   let current: Session | undefined
-  const questions = learnerQuestions(send)
+  const questions = learnerQuestions((event) => send(event, current?.repo))
   const { sessions } = setup
+
+  function setBusy(session: Session, busy: boolean): void {
+    if (session.busy === busy) return
+    session.busy = busy
+    send({ type: 'busy', busy }, session.repo)
+    clearTimeout(session.idle)
+    if (!busy && current === session) {
+      session.idle = setTimeout(() => current === session && close(), idleMs)
+      session.idle.unref?.()
+    }
+  }
 
   async function run(session: Session): Promise<void> {
     const { repo } = session
+    const emit = (event: ChatEvent) => {
+      send(event, repo)
+      if (event.type === 'reply-end' || event.type === 'error') setBusy(session, false)
+    }
     let lastEvent: ChatEvent | undefined
+    let seen: TurnProblem = {}
     let savedId = repo ? await sessions.load(repo) : undefined
     try {
       const start = query ?? (await sdkQuery())
@@ -161,6 +208,11 @@ export function createChat(
         )
       })
       for await (const message of session.query) {
+        const usage = sessionUsage(message)
+        if (usage) {
+          emit({ type: 'usage', usage })
+          if (repo) await sessions.saveUsage(repo, usage)
+        }
         if (repo && message.type === 'system' && message.subtype === 'init') {
           if (message.session_id !== savedId) await sessions.save(repo, message.session_id)
           savedId = message.session_id
@@ -168,24 +220,26 @@ export function createChat(
         if (message.type === 'result' && session.stopping) {
           session.stopping = false
           lastEvent = { type: 'reply-end', text: '' }
-          send(lastEvent)
+          emit(lastEvent)
           continue
         }
-        for (const event of chatEvents(message)) {
+        noteProblem(message, seen)
+        for (const event of chatEvents(message, seen)) {
           lastEvent = event
-          send(event)
+          emit(event)
         }
+        if (message.type === 'result') seen = {}
       }
-    } catch {
+    } catch (error) {
       if (session.controller.signal.aborted) return
       if (repo && lastEvent === undefined) await sessions.forget(repo)
-      if (lastEvent?.type !== 'error') {
-        send({
-          type: 'error',
-          message: 'Lost the connection to Claude Code. Send your message again.'
-        })
-      }
+      if (lastEvent?.type !== 'error') emit(chatError(seen.problem ?? problemFromThrown(error)))
     } finally {
+      clearTimeout(session.idle)
+      if (session.busy) {
+        session.busy = false
+        send({ type: 'busy', busy: false }, repo)
+      }
       if (current === session) {
         current = undefined
         questions.cancelAll()
@@ -212,19 +266,28 @@ export function createChat(
     await current.query.interrupt()
   }
 
-  function say(text: string, repo?: string): void {
-    if (current && current.repo !== repo) close()
+  function say(text: string, repo?: string): SendResult {
+    if (current && current.repo !== repo) {
+      if (current.busy)
+        return current.repo ? { sent: false, busyIn: current.repo } : { sent: false }
+      close()
+    }
     if (!current) {
       current = { repo, inbox: inbox(), controller: new AbortController() }
       void run(current)
     }
+    setBusy(current, true)
     current.inbox.push(learnerMessage(text))
+    return { sent: true }
   }
 
-  async function history(repo: string) {
+  async function history(repo: string): Promise<ChatHistory> {
+    const busy = current?.repo === repo && current.busy === true
     const sessionId = await sessions.load(repo)
-    if (!sessionId) return []
-    return historyLines(await readHistory(sessionId, repo).catch(() => []))
+    if (!sessionId) return busy ? { lines: [], busy } : { lines: [] }
+    const lines = historyLines(await readHistory(sessionId, repo).catch(() => []))
+    const usage = await sessions.loadUsage(repo)
+    return { lines, ...(usage && { usage }), ...(busy && { busy }) }
   }
 
   return { say, reset, close, stop, history, answer: questions.answer }

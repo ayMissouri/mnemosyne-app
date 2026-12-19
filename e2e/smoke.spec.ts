@@ -396,9 +396,7 @@ test("shows Claude's question and sends the learner's answer back", async () => 
     ipcMain.handle('chat:answer', (_event, id, text) => void answers.push({ id, text }))
     Object.assign(globalThis, { answers })
     BrowserWindow.getAllWindows()[0]?.webContents.send('chat:event', {
-      type: 'question',
-      id: 'question-1',
-      text: 'What do you want to build?'
+      event: { type: 'question', id: 'question-1', text: 'What do you want to build?' }
     })
   })
 
@@ -424,7 +422,10 @@ test('starts a new track from the sidebar through the chat', async () => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
     const sent: unknown[] = []
     ipcMain.removeHandler('chat:send')
-    ipcMain.handle('chat:send', (_event, text, chatRepo) => void sent.push({ text, chatRepo }))
+    ipcMain.handle('chat:send', (_event, text, chatRepo) => {
+      sent.push({ text, chatRepo })
+      return { sent: true }
+    })
     Object.assign(globalThis, { sent })
   }, repo)
   const window = await app.firstWindow()
@@ -520,12 +521,18 @@ test("picks up the repo's saved conversation and can stop a reply", async () => 
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
     const calls: string[] = []
     ipcMain.removeHandler('chat:history')
-    ipcMain.handle('chat:history', () => [
-      { from: 'learner', text: 'What is a table test?' },
-      { from: 'claude', text: 'A list of cases run through one test body.' }
-    ])
+    ipcMain.handle('chat:history', () => ({
+      lines: [
+        { from: 'learner', text: 'What is a table test?' },
+        { from: 'claude', text: 'A list of cases run through one test body.' }
+      ],
+      usage: { inputTokens: 18_400, outputTokens: 2100, costUsd: 0.12 }
+    }))
     ipcMain.removeHandler('chat:send')
-    ipcMain.handle('chat:send', () => void calls.push('send'))
+    ipcMain.handle('chat:send', () => {
+      calls.push('send')
+      return { sent: true }
+    })
     ipcMain.removeHandler('chat:stop')
     ipcMain.handle('chat:stop', () => void calls.push('stop'))
     Object.assign(globalThis, { calls })
@@ -536,6 +543,7 @@ test("picks up the repo's saved conversation and can stop a reply", async () => 
 
   const chat = window.getByRole('complementary', { name: 'Chat' })
   await expect(chat.getByText('A list of cases run through one test body.')).toBeVisible()
+  await expect(chat.getByText('18k tokens in · 2.1k out · about $0.12 at API prices')).toBeVisible()
 
   await chat.getByRole('textbox', { name: 'Message' }).fill('Show me one')
   await chat.getByRole('textbox', { name: 'Message' }).press('Enter')
@@ -544,5 +552,76 @@ test("picks up the repo's saved conversation and can stop a reply", async () => 
   await expect
     .poll(() => app.evaluate(() => (globalThis as unknown as { calls: string[] }).calls))
     .toEqual(['send', 'stop'])
+  await app.close()
+})
+
+test('offers to sign in again when Claude Code is signed out mid-chat', async () => {
+  const app = await launch()
+  await app.evaluate(({ ipcMain }) => {
+    const calls: string[] = []
+    ipcMain.removeHandler('claude:sign-in')
+    ipcMain.handle('claude:sign-in', () => void calls.push('sign-in'))
+    Object.assign(globalThis, { calls })
+  })
+  const window = await app.firstWindow()
+  const chat = window.getByRole('complementary', { name: 'Chat' })
+  await expect(chat.getByRole('textbox', { name: 'Message' })).toBeVisible()
+
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.webContents.send('chat:event', {
+      event: {
+        type: 'error',
+        problem: 'signed-out',
+        message: "Claude Code isn't signed in any more. Sign in, then send your message again."
+      }
+    })
+  })
+
+  await expect(chat.getByRole('alert')).toContainText("isn't signed in any more")
+  await chat.getByRole('button', { name: 'Sign in' }).click()
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as unknown as { calls: string[] }).calls))
+    .toEqual(['sign-in'])
+  await app.close()
+})
+
+test('keeps one reply going at a time across repos', async () => {
+  const shop = join(userData, 'shop')
+  const blog = join(userData, 'blog')
+  for (const repo of [shop, blog]) {
+    await mkdir(join(repo, '.mnemosyne', 'basics'), { recursive: true })
+    await writeFile(join(repo, '.mnemosyne', 'basics', 'MISSION.md'), '# Mission: Basics\n')
+  }
+
+  const app = await launch()
+  await app.evaluate(
+    ({ dialog, ipcMain }, folders) => {
+      const queue = [...folders]
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [queue.shift() ?? ''] })
+      ipcMain.removeHandler('chat:send')
+      ipcMain.handle('chat:send', () => ({ sent: false, busyIn: folders[0] }))
+    },
+    [shop, blog]
+  )
+  const window = await app.firstWindow()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+
+  await app.evaluate(({ BrowserWindow }, repo) => {
+    BrowserWindow.getAllWindows()[0]?.webContents.send('chat:event', {
+      event: { type: 'busy', busy: true },
+      repo
+    })
+  }, shop)
+  await expect(window.getByText('Claude is replying…')).toBeVisible()
+
+  await window.getByRole('button', { name: 'basics' }).last().click()
+  const chat = window.getByRole('complementary', { name: 'Chat' })
+  const box = chat.getByRole('textbox', { name: 'Message' })
+  await box.fill('Hello blog')
+  await box.press('Enter')
+
+  await expect(chat.getByRole('alert')).toContainText('Claude is still replying in shop')
+  await expect(box).toHaveValue('Hello blog')
   await app.close()
 })

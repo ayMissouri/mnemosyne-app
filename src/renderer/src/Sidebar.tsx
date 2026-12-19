@@ -18,14 +18,22 @@ interface Selection {
 interface SidebarProps extends Selection {
   showingProfile: boolean
   onShowProfile: () => void
+  workingRepo?: string
 }
 
-function RepoGroup({ repo, selected, onSelect, onNewTrack }: { repo: LibraryRepo } & Selection) {
+function RepoGroup({
+  repo,
+  selected,
+  onSelect,
+  onNewTrack,
+  working
+}: { repo: LibraryRepo; working: boolean } & Selection) {
   const name = folderName(repo.path)
 
   return (
     <section className="repo" aria-label={name}>
       <h2 title={repo.path}>{name}</h2>
+      {working && <p className="muted working">Claude is replying…</p>}
       <p className="muted">
         {repo.found ? `Opened ${dateFormat.format(new Date(repo.lastOpened))}` : 'Folder not found'}
       </p>
@@ -60,7 +68,8 @@ export function Sidebar({
   onSelect,
   onNewTrack,
   showingProfile,
-  onShowProfile
+  onShowProfile,
+  workingRepo
 }: SidebarProps) {
   const [library, setLibrary] = useState<LibraryRepo[]>([])
 
@@ -78,6 +87,7 @@ export function Sidebar({
           selected={selected}
           onSelect={onSelect}
           onNewTrack={onNewTrack}
+          working={repo.path === workingRepo}
         />
       ))}
       <button onClick={() => window.mnemosyne.openRepo()}>Open a repository</button>

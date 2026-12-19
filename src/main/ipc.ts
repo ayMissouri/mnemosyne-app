@@ -38,8 +38,10 @@ async function knownTrack(input: unknown): Promise<string> {
 export function registerIpcHandlers(): void {
   let chatWindow: WebContents | undefined
   const chat = createChat(
-    (event) => {
-      if (chatWindow && !chatWindow.isDestroyed()) chatWindow.send(channels.chatEvent, event)
+    (event, repo) => {
+      if (chatWindow && !chatWindow.isDestroyed()) {
+        chatWindow.send(channels.chatEvent, { event, repo })
+      }
     },
     {
       dataDirectory: app.getPath('userData'),
@@ -68,16 +70,15 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(channels.signInToClaude, startClaudeSignIn)
   ipcMain.handle(channels.sendChat, async (event, text: unknown, repo: unknown) => {
     chatWindow = event.sender
-    chat.say(z.string().trim().min(1).max(10_000).parse(text), await knownRepo(repo))
+    return chat.say(z.string().trim().min(1).max(10_000).parse(text), await knownRepo(repo))
   })
   ipcMain.handle(channels.resetChat, async (_event, repo: unknown) =>
     chat.reset(await knownRepo(repo))
   )
-  ipcMain.handle(channels.closeChat, () => chat.close())
   ipcMain.handle(channels.stopChat, () => chat.stop())
   ipcMain.handle(channels.chatHistory, async (_event, repo: unknown) => {
     const known = await knownRepo(repo)
-    return known ? chat.history(known) : []
+    return known ? chat.history(known) : { lines: [] }
   })
   ipcMain.handle(channels.answerQuestion, (_event, id: unknown, text: unknown) => {
     const answered = chat.answer(

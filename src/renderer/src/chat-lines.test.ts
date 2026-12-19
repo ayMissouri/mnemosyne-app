@@ -50,6 +50,6 @@ describe('applyChatEvent', () => {
   })
 
   it('leaves the conversation alone on errors', () => {
-    expect(applyChatEvent(asked, { type: 'error', message: 'Lost' })).toBe(asked)
+    expect(applyChatEvent(asked, { type: 'error', problem: 'lost', message: 'Lost' })).toBe(asked)
   })
 })

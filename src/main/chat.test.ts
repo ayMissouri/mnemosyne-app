@@ -1,7 +1,15 @@
 import type { SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { describe, expect, it } from 'vitest'
-import type { ChatEvent } from '../shared/chat'
-import { chatEvents, chatOptions, createChat, type QueryFunction } from './chat'
+import type { ChatEvent, SessionUsage } from '../shared/chat'
+import {
+  chatEvents,
+  chatOptions,
+  createChat,
+  noteProblem,
+  sessionUsage,
+  type QueryFunction
+} from './chat'
+import { chatError } from './chat-problems'
 import { claudeExecutable } from './claude'
 
 function delta(text: string, parent: string | null = null): SDKMessage {
@@ -34,11 +42,21 @@ const setup = {
 }
 
 function memorySessions(saved: Record<string, string> = {}) {
+  const usage: Record<string, SessionUsage> = {}
   return {
     saved,
+    usage,
     load: async (repo: string) => saved[repo],
+    loadUsage: async (repo: string) => usage[repo],
     save: async (repo: string, sessionId: string) => void (saved[repo] = sessionId),
+    saveUsage: async (repo: string, total: SessionUsage) => void (usage[repo] = total),
     forget: async (repo: string) => void delete saved[repo]
+  }
+}
+
+function collect(events: ChatEvent[]) {
+  return (event: ChatEvent) => {
+    if (event.type !== 'busy') events.push(event)
   }
 }
 
@@ -59,12 +77,71 @@ describe('chatEvents', () => {
   })
 
   it('reports failed replies', () => {
-    expect(chatEvents(result('Usage limit reached', true))).toEqual([
-      { type: 'error', message: 'Usage limit reached' }
+    expect(chatEvents(result('Claude AI usage limit reached', true))).toEqual([
+      chatError('usage-limit', 'Claude AI usage limit reached')
+    ])
+    expect(chatEvents(result('Prompt is too long', true))).toEqual([
+      chatError('other', 'Prompt is too long')
     ])
     expect(chatEvents({ type: 'result', subtype: 'error_max_turns' } as SDKMessage)).toEqual([
-      { type: 'error', message: 'Claude stopped before finishing that reply.' }
+      chatError('stopped')
     ])
+  })
+
+  it('uses what Claude Code said earlier in the turn to explain a failure', () => {
+    const seen = {}
+    noteProblem({ type: 'assistant', error: 'authentication_failed' } as SDKMessage, seen)
+    expect(chatEvents(result('API Error: 401', true), seen)).toEqual([chatError('signed-out')])
+
+    const limited = {}
+    noteProblem(
+      {
+        type: 'rate_limit_event',
+        rate_limit_info: { status: 'rejected', resetsAt: 1_766_160_000 }
+      } as SDKMessage,
+      limited
+    )
+    expect(chatEvents(result('Request failed', true), limited)).toEqual([
+      chatError('usage-limit', undefined, 1_766_160_000_000)
+    ])
+  })
+})
+
+describe('sessionUsage', () => {
+  const finished = (usage: Record<string, number>, cost: number) =>
+    ({
+      type: 'result',
+      subtype: 'success',
+      total_cost_usd: cost,
+      usage: {
+        input_tokens: 0,
+        output_tokens: 0,
+        cache_read_input_tokens: 0,
+        cache_creation_input_tokens: 0,
+        ...usage
+      }
+    }) as SDKMessage
+
+  it("reads the conversation's running total, counting cached input as input", () => {
+    const message = finished(
+      {
+        input_tokens: 200,
+        cache_read_input_tokens: 9000,
+        cache_creation_input_tokens: 800,
+        output_tokens: 450
+      },
+      0.031
+    )
+    expect(sessionUsage(message)).toEqual({
+      inputTokens: 10_000,
+      outputTokens: 450,
+      costUsd: 0.031
+    })
+  })
+
+  it('ignores results with nothing counted and other messages', () => {
+    expect(sessionUsage(finished({}, 0))).toBeUndefined()
+    expect(sessionUsage({ type: 'system', subtype: 'init' } as SDKMessage)).toBeUndefined()
   })
 })
 
@@ -122,7 +199,7 @@ describe('createChat', () => {
   it('keeps one conversation going across messages', async () => {
     const events: ChatEvent[] = []
     const starts = { count: 0 }
-    const chat = createChat((event) => events.push(event), setup, echoQuery(starts))
+    const chat = createChat(collect(events), setup, echoQuery(starts))
 
     chat.say('hi')
     await settle()
@@ -178,20 +255,14 @@ describe('createChat', () => {
         yield result(String(learnerText(message)))
       }
     }
-    const chat = createChat((event) => events.push(event), setup, failing)
+    const chat = createChat(collect(events), setup, failing)
 
     chat.say('first')
     await settle()
     chat.say('second')
     await settle()
 
-    expect(events).toEqual([
-      {
-        type: 'error',
-        message: 'Lost the connection to Claude Code. Send your message again.'
-      },
-      { type: 'reply-end', text: 'second' }
-    ])
+    expect(events).toEqual([chatError('lost'), { type: 'reply-end', text: 'second' }])
     chat.reset()
   })
 
@@ -203,12 +274,12 @@ describe('createChat', () => {
         throw new Error('Claude Code returned an error result')
       }
     }
-    const chat = createChat((event) => events.push(event), setup, refused)
+    const chat = createChat(collect(events), setup, refused)
 
     chat.say('hi')
     await settle()
 
-    expect(events).toEqual([{ type: 'error', message: 'Not logged in (hi)' }])
+    expect(events).toEqual([chatError('signed-out')])
     chat.reset()
   })
 
@@ -227,7 +298,7 @@ describe('createChat', () => {
         )
       )
     }
-    const chat = createChat((event) => events.push(event), setup, stuck)
+    const chat = createChat(collect(events), setup, stuck)
 
     chat.say('hello')
     await settle()
@@ -323,9 +394,46 @@ describe('createChat', () => {
         ]
       )
 
-      expect(await chat.history('/work/shop')).toEqual([{ from: 'learner', text: 'hi' }])
-      expect(await chat.history('/work/blog')).toEqual([])
+      expect(await chat.history('/work/shop')).toEqual({
+        lines: [{ from: 'learner', text: 'hi' }]
+      })
+      expect(await chat.history('/work/blog')).toEqual({ lines: [] })
     })
+  })
+
+  it("reports and saves the conversation's running usage after each reply", async () => {
+    const events: ChatEvent[] = []
+    const sessions = memorySessions({ '/work/shop': 'session-1' })
+    const counted: QueryFunction = async function* ({ prompt }) {
+      for await (const message of prompt) {
+        void message
+        yield {
+          type: 'result',
+          subtype: 'success',
+          is_error: false,
+          result: 'Done',
+          total_cost_usd: 0.02,
+          usage: {
+            input_tokens: 1000,
+            output_tokens: 200,
+            cache_read_input_tokens: 0,
+            cache_creation_input_tokens: 0
+          }
+        } as SDKMessage
+      }
+    }
+    const chat = createChat(collect(events), { ...setup, sessions }, counted)
+
+    chat.say('hi', '/work/shop')
+    await settle()
+
+    const usage = { inputTokens: 1000, outputTokens: 200, costUsd: 0.02 }
+    expect(events).toEqual([
+      { type: 'usage', usage },
+      { type: 'reply-end', text: 'Done' }
+    ])
+    expect(sessions.usage).toEqual({ '/work/shop': usage })
+    chat.close()
   })
 
   it('stops a reply without ending the conversation', async () => {
@@ -345,7 +453,7 @@ describe('createChat', () => {
           interrupted = true
         }
       })
-    const chat = createChat((event) => events.push(event), setup, withInterrupt)
+    const chat = createChat(collect(events), setup, withInterrupt)
 
     chat.say('explain everything')
     await settle()
@@ -358,5 +466,83 @@ describe('createChat', () => {
       { type: 'reply-end', text: '' }
     ])
     chat.close()
+  })
+
+  describe('one session at a time', () => {
+    function slowQuery(release: { done: boolean }): QueryFunction {
+      return async function* ({ prompt }) {
+        for await (const message of prompt) {
+          void message
+          while (!release.done) await settle()
+          yield result('Done')
+        }
+      }
+    }
+
+    it('turns down a message in another repo while Claude is still replying', async () => {
+      const release = { done: false }
+      const chat = createChat(() => {}, setup, slowQuery(release))
+
+      expect(chat.say('first', '/work/shop')).toEqual({ sent: true })
+      expect(chat.say('second', '/work/blog')).toEqual({ sent: false, busyIn: '/work/shop' })
+
+      release.done = true
+      await settle()
+      await settle()
+      expect(chat.say('second', '/work/blog')).toEqual({ sent: true })
+      chat.close()
+    })
+
+    it('tags every event with its repo and says when Claude is busy', async () => {
+      const sent: [ChatEvent, string | undefined][] = []
+      const chat = createChat(
+        (event, repo) => sent.push([event, repo]),
+        setup,
+        echoQuery({ count: 0 })
+      )
+
+      chat.say('hi', '/work/shop')
+      await settle()
+
+      expect(sent).toEqual([
+        [{ type: 'busy', busy: true }, '/work/shop'],
+        [{ type: 'text', text: 'HI' }, '/work/shop'],
+        [{ type: 'reply-end', text: 'HI' }, '/work/shop'],
+        [{ type: 'busy', busy: false }, '/work/shop']
+      ])
+      chat.close()
+    })
+
+    it('lets go of Claude Code once the conversation has been quiet for a while', async () => {
+      const starts = { count: 0 }
+      const chat = createChat(() => {}, setup, echoQuery(starts), undefined, 5)
+
+      chat.say('hi', '/work/shop')
+      await settle()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      chat.say('again', '/work/shop')
+      await settle()
+
+      expect(starts.count).toBe(2)
+      chat.close()
+    })
+
+    it('tells a reopened chat that Claude is still replying', async () => {
+      const release = { done: false }
+      const sessions = memorySessions({ '/work/shop': 'session-1' })
+      const chat = createChat(
+        () => {},
+        { ...setup, sessions },
+        slowQuery(release),
+        async () => []
+      )
+
+      chat.say('hi', '/work/shop')
+      await settle()
+
+      expect(await chat.history('/work/shop')).toEqual({ lines: [], busy: true })
+      release.done = true
+      chat.close()
+    })
   })
 })

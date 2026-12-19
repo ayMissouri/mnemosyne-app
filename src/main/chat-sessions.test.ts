@@ -34,3 +34,16 @@ it('forgets a conversation when the learner starts a new chat', async () => {
 
   expect(await sessions.load('/work/shop')).toBeUndefined()
 })
+
+it("keeps the conversation's running usage until a new conversation starts", async () => {
+  const sessions = chatSessions(join(directory, 'sessions.json'))
+  const usage = { inputTokens: 1200, outputTokens: 300, costUsd: 0.02 }
+  await sessions.save('/work/shop', 'session-1')
+  await sessions.saveUsage('/work/shop', usage)
+
+  await sessions.save('/work/shop', 'session-1')
+  expect(await sessions.loadUsage('/work/shop')).toEqual(usage)
+
+  await sessions.save('/work/shop', 'session-2')
+  expect(await sessions.loadUsage('/work/shop')).toBeUndefined()
+})
