@@ -33,6 +33,14 @@ export interface Lesson {
   title: string
 }
 
+export interface Exercise {
+  number: number
+  folder: string
+  title: string
+  readme: { intro: string; sections: { heading: string; body: string }[] }
+  testCommand: string | undefined
+}
+
 export interface ReferenceDocument {
   file: string
   title: string
@@ -51,6 +59,7 @@ export interface TrackFiles {
   records: LearningRecord[]
   lessons: Lesson[]
   references: ReferenceDocument[]
+  exercises: Exercise[]
 }
 
 export interface TrackView extends TrackFiles {

@@ -16,6 +16,7 @@ export function ChatPanel({ repo, startingTrack }: { repo?: string; startingTrac
   const [error, setError] = useState<Extract<ChatEvent, { type: 'error' }>>()
   const [question, setQuestion] = useState<string>()
   const [usage, setUsage] = useState<SessionUsage>()
+  const [quizzes, setQuizzes] = useState(0)
   const end = useRef<HTMLLIElement>(null)
 
   useEffect(
@@ -57,11 +58,7 @@ export function ChatPanel({ repo, startingTrack }: { repo?: string; startingTrac
     end.current?.scrollIntoView({ block: 'end' })
   }, [lines])
 
-  const send = async (event: FormEvent) => {
-    event.preventDefault()
-    const text = draft.trim()
-    if (!text || waiting) return
-
+  const submit = async (text: string) => {
     setDraft('')
     setError(undefined)
     setWaiting(true)
@@ -93,6 +90,33 @@ export function ChatPanel({ repo, startingTrack }: { repo?: string; startingTrac
       setWaiting(false)
     }
   }
+
+  const send = (event: FormEvent) => {
+    event.preventDefault()
+    const text = draft.trim()
+    if (text && !waiting) void submit(text)
+  }
+
+  const submitLatest = useRef(submit)
+  useEffect(() => {
+    submitLatest.current = submit
+  })
+  const pendingQuiz = useRef<string[]>([])
+
+  useEffect(() => {
+    const queue = (event: Event) => {
+      pendingQuiz.current.push((event as CustomEvent<string>).detail)
+      setQuizzes((count) => count + 1)
+    }
+    window.addEventListener('mnemosyne-quiz', queue)
+    return () => window.removeEventListener('mnemosyne-quiz', queue)
+  }, [])
+
+  useEffect(() => {
+    if (waiting || question) return
+    const next = pendingQuiz.current.shift()
+    if (next) void submitLatest.current(next)
+  }, [quizzes, waiting, question])
 
   const sendOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey) {

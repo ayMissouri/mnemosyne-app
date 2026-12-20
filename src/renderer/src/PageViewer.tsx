@@ -1,3 +1,6 @@
+import { useEffect, useRef } from 'react'
+import { quizMessage, readQuizResult } from '../../shared/quiz'
+
 export interface Page {
   file: string
   title: string
@@ -22,6 +25,22 @@ export function PageViewer({
   empty
 }: PageViewerProps) {
   const open = pages.find((page) => page.file === openFile) ?? pages[0]
+  const frame = useRef<HTMLIFrameElement>(null)
+  const openLesson = folder === 'lessons' ? open?.file : undefined
+
+  useEffect(() => {
+    if (!openLesson) return
+    const listen = (event: MessageEvent) => {
+      if (event.source !== frame.current?.contentWindow) return
+      const result = readQuizResult(event.data)
+      if (!result) return
+      window.dispatchEvent(
+        new CustomEvent('mnemosyne-quiz', { detail: quizMessage(result, openLesson) })
+      )
+    }
+    window.addEventListener('message', listen)
+    return () => window.removeEventListener('message', listen)
+  }, [openLesson])
 
   if (!open) return <p className="muted">{empty}</p>
 
@@ -41,6 +60,7 @@ export function PageViewer({
         ))}
       </ul>
       <iframe
+        ref={frame}
         className="page-frame"
         title={open.title}
         src={`${contentUrl}${folder}/${encodeURIComponent(open.file)}`}

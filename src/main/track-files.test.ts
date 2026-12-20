@@ -2,7 +2,14 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parseLearningRecord, parseMission, parseNotes, readTrackFiles } from './track-files'
+import {
+  findTestCommand,
+  parseExercise,
+  parseLearningRecord,
+  parseMission,
+  parseNotes,
+  readTrackFiles
+} from './track-files'
 
 const mission = `# Mission: Go testing
 
@@ -117,6 +124,10 @@ describe('readTrackFiles', () => {
     await mkdir(join(track, 'reference'))
     await writeFile(join(track, 'reference', 'commands.html'), '<title>Commands</title>')
     await writeFile(join(track, 'reference', 'glossary.html'), '<title>Glossary</title>')
+    await mkdir(join(track, 'exercises', '0002-table-tests'), { recursive: true })
+    await writeFile(join(track, 'exercises', '0002-table-tests', 'README.md'), '# Table tests\n')
+    await mkdir(join(track, 'exercises', '0001-no-readme'), { recursive: true })
+    await mkdir(join(track, 'exercises', 'scratch'), { recursive: true })
 
     const files = await readTrackFiles(track)
     await rm(track, { recursive: true, force: true })
@@ -126,5 +137,56 @@ describe('readTrackFiles', () => {
     expect(files.records.map((record) => record.title)).toEqual(['First', 'Second'])
     expect(files.lessons).toEqual([{ number: 1, file: '0001-intro.html', title: 'Intro' }])
     expect(files.references.map((document) => document.title)).toEqual(['Glossary', 'Commands'])
+    expect(files.exercises.map((exercise) => exercise.folder)).toEqual(['0002-table-tests'])
+  })
+})
+
+describe('parseExercise', () => {
+  const readme = `# Table tests for the cart
+
+Turn the red tests green by filling in \`Total\`.
+
+## Habit
+One test body, many cases.
+
+## Run the tests
+
+\`\`\`sh
+go test ./...
+\`\`\`
+`
+
+  it('reads the task, its sections and the one command that runs the tests', () => {
+    expect(parseExercise('0002-table-tests', readme)).toEqual({
+      number: 2,
+      folder: '0002-table-tests',
+      title: 'Table tests for the cart',
+      readme: {
+        intro: 'Turn the red tests green by filling in `Total`.',
+        sections: [
+          { heading: 'Habit', body: 'One test body, many cases.' },
+          { heading: 'Run the tests', body: '```sh\ngo test ./...\n```' }
+        ]
+      },
+      testCommand: 'go test ./...'
+    })
+  })
+
+  it('names an exercise after its folder when the README has no title', () => {
+    expect(parseExercise('0003-retry-loop', 'Fix the loop.').title).toBe('retry loop')
+  })
+})
+
+describe('findTestCommand', () => {
+  it('takes the first line of the first code block, without a prompt sign', () => {
+    expect(findTestCommand('Run:\n\n```\n$ npm test -- cart\n```\n')).toBe('npm test -- cart')
+  })
+
+  it('falls back to inline code on a line about the tests', () => {
+    expect(findTestCommand('Edit `cart.go`.\nRun the tests with `pytest -q`.')).toBe('pytest -q')
+  })
+
+  it('has no command when the README gives none', () => {
+    expect(findTestCommand('Read the code and answer the questions.')).toBeUndefined()
   })
 })

@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type {
+  Exercise,
   LearningRecord,
   Lesson,
   Mission,
@@ -95,6 +96,46 @@ async function readLessons(trackPath: string): Promise<Lesson[]> {
   return lessons.sort((a, b) => a.number - b.number)
 }
 
+export function findTestCommand(readme: string): string | undefined {
+  const block = /```[\w-]*\r?\n([^\n`][^\n]*)\r?\n[\s\S]*?```/.exec(readme)
+  if (block?.[1]) return block[1].replace(/^\$\s+/, '').trim()
+  const line = readme
+    .split(/\r?\n/)
+    .find((text) => /\btests?\b/i.test(text) && /`[^`]+`/.test(text))
+  return line ? /`([^`]+)`/.exec(line)?.[1]?.trim() : undefined
+}
+
+export function parseExercise(folder: string, readme: string): Exercise {
+  const { title, intro, sections } = parseDocument(readme)
+  return {
+    number: Number(folder.slice(0, 4)),
+    folder,
+    title: title || folder.slice(5).replace(/-/g, ' '),
+    readme: { intro, sections },
+    testCommand: findTestCommand(readme)
+  }
+}
+
+async function readExercises(trackPath: string): Promise<Exercise[]> {
+  const folder = join(trackPath, 'exercises')
+  let entries: string[]
+  try {
+    entries = (await readdir(folder)).filter((entry) => /^\d{4}-[\w-]+$/.test(entry))
+  } catch {
+    return []
+  }
+
+  const exercises = await Promise.all(
+    entries.map(async (entry) => {
+      const readme = await readText(join(folder, entry, 'README.md'))
+      return readme === undefined ? undefined : parseExercise(entry, readme)
+    })
+  )
+  return exercises
+    .filter((exercise): exercise is Exercise => exercise !== undefined)
+    .sort((a, b) => a.number - b.number)
+}
+
 async function readReferences(trackPath: string): Promise<ReferenceDocument[]> {
   const folder = join(trackPath, 'reference')
   let files: string[]
@@ -134,12 +175,13 @@ async function readLearningRecords(trackPath: string): Promise<LearningRecord[]>
 }
 
 export async function readTrackFiles(trackPath: string): Promise<TrackFiles> {
-  const [mission, notes, records, lessons, references] = await Promise.all([
+  const [mission, notes, records, lessons, references, exercises] = await Promise.all([
     readText(join(trackPath, 'MISSION.md')),
     readText(join(trackPath, 'NOTES.md')),
     readLearningRecords(trackPath),
     readLessons(trackPath),
-    readReferences(trackPath)
+    readReferences(trackPath),
+    readExercises(trackPath)
   ])
 
   return {
@@ -147,6 +189,7 @@ export async function readTrackFiles(trackPath: string): Promise<TrackFiles> {
     notes: notes === undefined ? undefined : parseNotes(notes),
     records,
     lessons,
-    references
+    references,
+    exercises
   }
 }

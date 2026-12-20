@@ -365,3 +365,18 @@ main {
   margin: 0 0 4px;
   font-size: 0.8rem;
 }
+
+.test-command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin: 8px 0 16px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.test-command span {
+  font-size: 0.85rem;
+}

@@ -625,3 +625,82 @@ test('keeps one reply going at a time across repos', async () => {
   await expect(box).toHaveValue('Hello blog')
   await app.close()
 })
+
+test("sends a lesson quiz's result to Claude as the learner's message", async () => {
+  const repo = join(userData, 'payments-service')
+  const track = join(repo, '.mnemosyne', 'go-testing')
+  await mkdir(join(track, 'lessons'), { recursive: true })
+  await writeFile(join(track, 'MISSION.md'), '# Mission: Go testing\n')
+  await writeFile(
+    join(track, 'lessons', '0001-closures.html'),
+    `<title>Closures</title><h1>Closures</h1><button id="finish">Finish quiz</button>
+<script>
+document.getElementById('finish').addEventListener('click', () => {
+  parent.postMessage({ type: 'mnemosyne:quiz-result', quiz: 'Closures', score: 3, total: 4, missed: ['Counter after two calls'] }, '*')
+  parent.postMessage({ type: 'mnemosyne:quiz-result', quiz: 'Fake', score: 9, total: 4 }, '*')
+})
+</script>`
+  )
+
+  const app = await launch()
+  await app.evaluate(({ dialog, ipcMain }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+    const sent: string[] = []
+    ipcMain.removeHandler('chat:send')
+    ipcMain.handle('chat:send', (_event, text) => {
+      sent.push(text)
+      return { sent: true }
+    })
+    Object.assign(globalThis, { sent })
+  }, repo)
+  const window = await app.firstWindow()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await window.getByRole('button', { name: 'go-testing' }).click()
+  await window.getByRole('tab', { name: 'Lessons' }).click()
+  await window
+    .frameLocator('iframe[title="Closures"]')
+    .getByRole('button', { name: 'Finish quiz' })
+    .click()
+
+  const message =
+    'Quiz result from 0001-closures.html, "Closures": 3 of 4 correct. Missed: Counter after two calls.'
+  const chat = window.getByRole('complementary', { name: 'Chat' })
+  await expect(chat.getByText(message)).toBeVisible()
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as unknown as { sent: string[] }).sent))
+    .toEqual([message])
+  await app.close()
+})
+
+test('shows the current exercise with its test command', async () => {
+  const repo = join(userData, 'payments-service')
+  const track = join(repo, '.mnemosyne', 'go-testing')
+  await mkdir(join(track, 'exercises', '0001-first-test'), { recursive: true })
+  await mkdir(join(track, 'exercises', '0002-table-tests'), { recursive: true })
+  await writeFile(join(track, 'MISSION.md'), '# Mission: Go testing\n')
+  await writeFile(join(track, 'exercises', '0001-first-test', 'README.md'), '# First test\n')
+  await writeFile(
+    join(track, 'exercises', '0002-table-tests', 'README.md'),
+    '# Table tests\n\nFill in `Total`.\n\n## Run the tests\n\n```sh\ngo test ./...\n```\n'
+  )
+
+  const app = await launch()
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+  }, repo)
+  const window = await app.firstWindow()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await window.getByRole('button', { name: 'go-testing' }).click()
+  await window.getByRole('tab', { name: 'Practice' }).click()
+
+  const exercise = window.getByRole('region', { name: 'Table tests' })
+  await expect(exercise.getByRole('heading', { name: 'Table tests' })).toBeVisible()
+  await expect(exercise.locator('.test-command code')).toHaveText('go test ./...')
+  await expect(exercise.getByText('runs in exercises/0002-table-tests')).toBeVisible()
+
+  await window.getByRole('button', { name: /First test/ }).click()
+  await expect(
+    window.getByText("This exercise's README doesn't name a test command.")
+  ).toBeVisible()
+  await app.close()
+})

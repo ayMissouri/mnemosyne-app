@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { Track } from '../../shared/tracks'
 import type { SearchResult, TrackView } from '../../shared/track-files'
+import { ExercisesView } from './ExercisesView'
 import { PageViewer } from './PageViewer'
 import { RecordsView } from './RecordsView'
 import { ResumeScreen } from './ResumeScreen'
 import { SearchResults } from './SearchResults'
 
-const tabs = ['Resume', 'Lessons', 'Reference', 'Learning records'] as const
+const tabs = ['Resume', 'Lessons', 'Practice', 'Reference', 'Learning records'] as const
 type Tab = (typeof tabs)[number]
 
 export function TrackScreen({ track, lesson }: { track: Track; lesson?: string }) {
@@ -15,6 +16,7 @@ export function TrackScreen({ track, lesson }: { track: Track; lesson?: string }
   const [version, setVersion] = useState(0)
   const [tab, setTab] = useState<Tab>(lesson ? 'Lessons' : 'Resume')
   const [openLesson, setOpenLesson] = useState(lesson)
+  const [openExercise, setOpenExercise] = useState<string>()
   const [openReference, setOpenReference] = useState<string>()
   const [openRecord, setOpenRecord] = useState<number>()
   const [query, setQuery] = useState('')
@@ -112,6 +114,13 @@ export function TrackScreen({ track, lesson }: { track: Track; lesson?: string }
                 openFile={openLesson}
                 onOpen={setOpenLesson}
                 empty="No lessons yet. Each session adds one."
+              />
+            )}
+            {tab === 'Practice' && (
+              <ExercisesView
+                exercises={files.exercises}
+                openFolder={openExercise}
+                onOpen={setOpenExercise}
               />
             )}
             {tab === 'Reference' && (
