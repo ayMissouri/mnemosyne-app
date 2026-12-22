@@ -39,6 +39,7 @@ const api: MnemosyneApi = {
   openRepo: () => ipcRenderer.invoke(channels.openRepo),
   getTrack: (path) => ipcRenderer.invoke(channels.getTrack, path),
   getProfile: () => ipcRenderer.invoke(channels.getProfile),
+  runExerciseTests: (track, folder) => ipcRenderer.invoke(channels.runExerciseTests, track, folder),
   searchTrack: (path, query) => ipcRenderer.invoke(channels.searchTrack, path, query),
   openInEditor: (path, line) => ipcRenderer.invoke(channels.openInEditor, path, line)
 }

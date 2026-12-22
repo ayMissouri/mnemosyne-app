@@ -6,7 +6,9 @@ import { channels } from '../shared/api'
 import { createChat } from './chat'
 import { chatSessions } from './chat-sessions'
 import { readProfile } from './profile'
+import { runTests } from './test-runner'
 import { commandRules } from './command-prompt'
+import { runExerciseTests } from './exercise-tests'
 import { checkClaudeAuth, startClaudeSignIn } from './claude'
 import { findKnownTrack, isKnownTrack, loadLibrary } from './library'
 import { chatSessionsFile, pluginDirectory, profileFile, reposFile, settingsFile } from './paths'
@@ -109,6 +111,12 @@ export function registerIpcHandlers(): void {
   })
 
   ipcMain.handle(channels.getProfile, () => readProfile(profileFile()))
+  ipcMain.handle(channels.runExerciseTests, async (event, input: unknown, folder: unknown) => {
+    const track = await findKnownTrack(reposFile(), await knownTrack(input))
+    if (!track) throw new Error('That folder is not a known track')
+    const rules = commandRules(track.repo, () => event.sender, 'exercise')
+    return runExerciseTests(track.path, z.string().parse(folder), rules, runTests)
+  })
   ipcMain.handle(channels.getTrack, async (_event, input: unknown) => {
     const path = await knownTrack(input)
     return { ...(await readTrackFiles(path)), contentUrl: allowTrack(path) }

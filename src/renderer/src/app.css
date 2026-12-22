@@ -380,3 +380,33 @@ main {
 .test-command span {
   font-size: 0.85rem;
 }
+
+.test-command button {
+  margin-left: auto;
+}
+
+.test-result {
+  margin-bottom: 16px;
+  padding-left: 10px;
+  border-left: 3px solid;
+}
+
+.test-result.passed {
+  border-color: #2f9e44;
+}
+
+.test-result.failed,
+.test-result.timed-out {
+  border-color: #e03131;
+}
+
+.test-status {
+  margin: 0 0 6px;
+}
+
+.test-output {
+  max-height: 320px;
+  overflow: auto;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+}

@@ -704,3 +704,40 @@ test('shows the current exercise with its test command', async () => {
   ).toBeVisible()
   await app.close()
 })
+
+test("runs an exercise's tests once the learner allows the command", async () => {
+  const repo = join(userData, 'payments-service')
+  const track = join(repo, '.mnemosyne', 'go-testing')
+  const windows = process.platform === 'win32'
+  const failing = windows ? 'echo expected 3 got 2 & exit /b 1' : 'echo expected 3 got 2; exit 1'
+  await mkdir(join(track, 'exercises', '0001-totals'), { recursive: true })
+  await writeFile(join(track, 'MISSION.md'), '# Mission: Go testing\n')
+  await writeFile(
+    join(track, 'exercises', '0001-totals', 'README.md'),
+    `# Totals\n\n\`\`\`sh\n${failing}\n\`\`\`\n`
+  )
+
+  const app = await launch()
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+    const asked: string[] = []
+    dialog.showMessageBox = (async (...args: unknown[]) => {
+      const options = args.at(-1) as { message: string }
+      asked.push(options.message)
+      return { response: 1, checkboxChecked: false }
+    }) as typeof dialog.showMessageBox
+    Object.assign(globalThis, { asked })
+  }, repo)
+  const window = await app.firstWindow()
+  await window.getByRole('button', { name: 'Open a repository' }).click()
+  await window.getByRole('button', { name: 'go-testing' }).click()
+  await window.getByRole('tab', { name: 'Practice' }).click()
+  await window.getByRole('button', { name: 'Run tests' }).click()
+
+  await expect(window.locator('.test-result.failed')).toContainText('Failing')
+  await expect(window.locator('.test-output')).toContainText('expected 3 got 2')
+  expect(await app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked)).toEqual([
+    "Run this exercise's tests?"
+  ])
+  await app.close()
+})

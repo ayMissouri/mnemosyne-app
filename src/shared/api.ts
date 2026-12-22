@@ -1,4 +1,5 @@
 import type { ChatEvent, ChatHistory, SendResult } from './chat'
+import type { TestRunResult } from './practice'
 import type { Profile } from './profile'
 import type { ClaudeAuthStatus } from './claude'
 import type { LibraryRepo } from './library'
@@ -24,6 +25,7 @@ export const channels = {
   openRepo: 'repos:open',
   getTrack: 'track:get',
   getProfile: 'profile:get',
+  runExerciseTests: 'exercise:run-tests',
   searchTrack: 'track:search',
   openInEditor: 'editor:open'
 } as const
@@ -46,6 +48,7 @@ export interface MnemosyneApi {
   openRepo(): Promise<void>
   getTrack(path: string): Promise<TrackView>
   getProfile(): Promise<Profile | undefined>
+  runExerciseTests(track: string, folder: string): Promise<TestRunResult>
   searchTrack(path: string, query: string): Promise<SearchResult[]>
   openInEditor(path: string, line?: number): Promise<void>
 }

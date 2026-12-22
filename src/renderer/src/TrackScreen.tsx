@@ -118,6 +118,7 @@ export function TrackScreen({ track, lesson }: { track: Track; lesson?: string }
             )}
             {tab === 'Practice' && (
               <ExercisesView
+                track={track.path}
                 exercises={files.exercises}
                 openFolder={openExercise}
                 onOpen={setOpenExercise}
